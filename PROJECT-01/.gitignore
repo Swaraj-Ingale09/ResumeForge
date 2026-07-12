@@ -1,0 +1,60 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+*.egg
+.venv/
+venv/
+env/
+
+# Node
+node_modules/
+.next/
+out/
+
+# Environment
+.env
+.env.local
+.env.production
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Database
+*.sqlite3
+*.sqlite3-journal
+
+# Logs
+*.log
+
+# Docker
+docker-compose.override.yml
+
+# Build
+.vercel/
+netlify/
+tsconfig.tsbuildinfo
+
+# AI Agent directories (keep skills in a single shared location)
+.kilocode/
+.qwen/
+.hermes/
+.agents/
+.claude/
+.kiro/
+skills-lock.json
+
+# Archives
+*.zip
+*.tar.gz
+*.rar
