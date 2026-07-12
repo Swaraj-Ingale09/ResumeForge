@@ -12,6 +12,11 @@ from drf_spectacular.views import (
     SpectacularSwaggerView,
     SpectacularRedocView,
 )
+from apps.users.views import (
+    PasswordResetRequestView,
+    PasswordResetVerifyView,
+    PasswordResetCompleteView,
+)
 import django.db
 
 
@@ -36,6 +41,10 @@ urlpatterns = [
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
     path("api/redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
+    # Password Reset APIs
+    path("api/v1/password-reset/request/", PasswordResetRequestView.as_view(), name="password_reset_request"),
+    path("api/v1/password-reset/verify/", PasswordResetVerifyView.as_view(), name="password_reset_verify"),
+    path("api/v1/password-reset/complete/", PasswordResetCompleteView.as_view(), name="password_reset_complete"),
     # API v1
     path("api/v1/", include("apps.users.urls")),
     path("api/v1/resumes/", include("apps.resumes.urls")),

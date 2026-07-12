@@ -62,7 +62,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       throw new Error(error.detail || 'Invalid credentials')
     }
 
-    const data = await res.json()
+    const json = await res.json()
+    const data = json.data || json
     const tokens: AuthTokens = { access: data.access, refresh: data.refresh }
     storeTokens(tokens)
 
@@ -75,7 +76,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       })
 
       if (userRes.ok) {
-        const userData = await userRes.json()
+        const json = await userRes.json()
+        const userData = json.data || json
         const user: User = {
           id: userData.id,
           email: userData.email,
@@ -113,7 +115,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       throw new Error(message)
     }
 
-    const data = await res.json()
+    const json = await res.json()
+    const data = json.data || json
     const tokens: AuthTokens = { access: data.tokens.access, refresh: data.tokens.refresh }
     storeTokens(tokens)
 
@@ -151,7 +154,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       })
 
       if (res.ok) {
-        const userData = await res.json()
+        const json = await res.json()
+        const userData = json.data || json
         const user: User = {
           id: userData.id,
           email: userData.email,
@@ -169,7 +173,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             headers: { Authorization: `Bearer ${newToken}` },
           })
           if (retryRes.ok) {
-            const userData = await retryRes.json()
+            const retryJson = await retryRes.json()
+            const userData = retryJson.data || retryJson
             const user: User = {
               id: userData.id,
               email: userData.email,
@@ -210,7 +215,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       })
 
       if (res.ok) {
-        const data = await res.json()
+        const json = await res.json()
+        const data = json.data || json
         const newTokens: AuthTokens = { access: data.access, refresh: data.refresh || tokens.refresh }
         storeTokens(newTokens)
         set({ tokens: newTokens })

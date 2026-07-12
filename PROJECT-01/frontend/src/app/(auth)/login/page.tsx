@@ -91,7 +91,7 @@ export default function LoginPage() {
             <motion.div className="space-y-1.5" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3, duration: 0.5 }}>
               <div className="flex items-center justify-between">
                 <label htmlFor="password" className="text-sm font-medium">Password</label>
-                <Link href="/forgot-password" className="text-xs text-muted-foreground hover:text-accent-magenta transition-colors duration-300">
+                <Link href="/password-reset" className="text-xs text-muted-foreground hover:text-accent-magenta transition-colors duration-300">
                   Forgot password?
                 </Link>
               </div>

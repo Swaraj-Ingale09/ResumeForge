@@ -39,14 +39,16 @@ class RateLimitMiddleware:
         ip = request.META.get('REMOTE_ADDR', 'unknown')
         cache_key = f"ratelimit:{ip}"
 
-        requests = cache.get(cache_key, 0)
-        if requests >= self.rate_limit:
-            return JsonResponse({
-                "error": "Too many requests. Slow down.",
-                "retry_after": self.window,
-            }, status=429)
-
-        cache.set(cache_key, requests + 1, self.window)
+        try:
+            requests = cache.get(cache_key, 0)
+            if requests >= self.rate_limit:
+                return JsonResponse({
+                    "error": "Too many requests. Slow down.",
+                    "retry_after": self.window,
+                }, status=429)
+            cache.set(cache_key, requests + 1, self.window)
+        except Exception:
+            pass
 
         response = self.get_response(request)
         return response

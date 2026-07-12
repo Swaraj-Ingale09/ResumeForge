@@ -3,8 +3,10 @@ User models for ResumeForge.
 """
 
 import uuid
+import secrets
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.utils import timezone
 
 
 class User(AbstractUser):
@@ -93,3 +95,53 @@ class UserActivity(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user.email} - {self.activity_type}"
+
+
+class PasswordResetToken(models.Model):
+    """Store password reset tokens with expiry."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="password_reset_tokens")
+    email = models.EmailField()
+    token = models.CharField(max_length=6, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    is_used = models.BooleanField(default=False)
+    used_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.IntegerField(default=0)
+
+    def is_valid(self):
+        """Check if token is still valid."""
+        if self.is_used:
+            return False
+        if timezone.now() > self.expires_at:
+            return False
+        if self.attempts >= 5:
+            return False
+        return True
+
+    def mark_used(self):
+        """Mark token as used."""
+        self.is_used = True
+        self.used_at = timezone.now()
+        self.save()
+
+    def increment_attempts(self):
+        """Increment attempt counter."""
+        self.attempts += 1
+        self.save()
+
+    @staticmethod
+    def generate_token():
+        """Generate a cryptographically secure 6-digit code."""
+        return "".join(secrets.choice("0123456789") for _ in range(6))
+
+    def __str__(self):
+        return f"{self.user.username} - Password Reset Token"
+
+    class Meta:
+        db_table = "password_reset_tokens"
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "-created_at"]),
+            models.Index(fields=["token"]),
+        ]

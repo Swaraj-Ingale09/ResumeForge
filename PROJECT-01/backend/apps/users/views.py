@@ -2,16 +2,22 @@
 User views for ResumeForge.
 """
 
+import logging
 import re
+from datetime import timedelta
 
+from django.core.mail import send_mail
+from django.utils import timezone
+from django.conf import settings
 from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.token_blacklist.models import OutstandingToken, BlacklistedToken
 
-from .models import User, UserActivity
+from .models import User, UserActivity, PasswordResetToken
 from .serializers import (
     UserSerializer,
     UserCreateSerializer,
@@ -20,6 +26,8 @@ from .serializers import (
     ChangePasswordSerializer,
 )
 from .rate_limit import rate_limit_auth
+
+logger = logging.getLogger(__name__)
 
 
 def validate_password_strength(password):
@@ -126,3 +134,183 @@ class UserViewSet(viewsets.ModelViewSet):
         activities = UserActivity.objects.filter(user=request.user)[:50]
         serializer = UserActivitySerializer(activities, many=True)
         return Response(serializer.data)
+
+
+# ─── Password Reset Views ────────────────────────────────────────────────────
+
+
+class PasswordResetRequestView(APIView):
+    """Request password reset - send code to email."""
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        email = request.data.get("email", "").strip()
+        if not email:
+            return Response(
+                {"error": "Email is required"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            user = User.objects.get(email=email)
+        except User.DoesNotExist:
+            return Response(
+                {"error": "No account found with this email address"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        PasswordResetToken.objects.filter(user=user, is_used=False).delete()
+
+        token = PasswordResetToken.generate_token()
+        expires_at = timezone.now() + timezone.timedelta(minutes=15)
+
+        reset_token = PasswordResetToken.objects.create(
+            user=user, email=email, token=token, expires_at=expires_at
+        )
+
+        subject = "ResumeForge - Password Reset Code"
+        body = (
+            f"Hello {user.username},\n\n"
+            f"Your password reset code is: {token}\n\n"
+            f"This code will expire in 15 minutes.\n\n"
+            f"If you didn't request a password reset, please ignore this email.\n\n"
+            f"Thanks,\nResumeForge Team"
+        )
+
+        try:
+            send_mail(
+                subject,
+                body,
+                settings.DEFAULT_FROM_EMAIL,
+                [email],
+                fail_silently=True,
+            )
+        except Exception:
+            logger.exception("Failed to send password reset email to %s", email)
+            reset_token.delete()
+            return Response(
+                {"error": "Failed to send email. Please try again."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        return Response(
+            {"success": True, "message": "Password reset code sent"},
+            status=status.HTTP_200_OK,
+        )
+
+
+class PasswordResetVerifyView(APIView):
+    """Verify reset code."""
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        email = request.data.get("email", "").strip()
+        token = request.data.get("token", "").strip()
+
+        if not email or not token:
+            return Response(
+                {"error": "Email and token are required"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            user = User.objects.get(email=email)
+        except User.DoesNotExist:
+            return Response(
+                {"error": "User not found"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        try:
+            reset_token = PasswordResetToken.objects.get(
+                user=user, email=email, token=token
+            )
+        except PasswordResetToken.DoesNotExist:
+            return Response(
+                {"error": "Invalid reset code"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not reset_token.is_valid():
+            if reset_token.attempts >= 5:
+                return Response(
+                    {"error": "Too many attempts. Request a new reset code."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            elif timezone.now() > reset_token.expires_at:
+                return Response(
+                    {"error": "Reset code has expired. Request a new one."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            else:
+                return Response(
+                    {"error": "This code has already been used"},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
+        return Response(
+            {"success": True, "message": "Code verified", "email": email},
+            status=status.HTTP_200_OK,
+        )
+
+
+class PasswordResetCompleteView(APIView):
+    """Complete password reset - set new password."""
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        email = request.data.get("email", "").strip()
+        token = request.data.get("token", "").strip()
+        new_password = request.data.get("new_password", "")
+
+        if not all([email, token, new_password]):
+            return Response(
+                {"error": "Email, token, and new password are required"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if len(new_password) < 8:
+            return Response(
+                {"error": "Password must be at least 8 characters long"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            user = User.objects.get(email=email)
+        except User.DoesNotExist:
+            return Response(
+                {"error": "User not found"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        try:
+            reset_token = PasswordResetToken.objects.get(
+                user=user, email=email, token=token
+            )
+        except PasswordResetToken.DoesNotExist:
+            return Response(
+                {"error": "Invalid reset code"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not reset_token.is_valid():
+            reset_token.increment_attempts()
+            if reset_token.attempts >= 5:
+                return Response(
+                    {"error": "Too many attempts. Request a new reset code."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            return Response(
+                {"error": "Invalid or expired reset code"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        user.set_password(new_password)
+        user.save(update_fields=["password"])
+
+        reset_token.mark_used()
+
+        return Response(
+            {"success": True, "message": "Password has been reset successfully."},
+            status=status.HTTP_200_OK,
+        )

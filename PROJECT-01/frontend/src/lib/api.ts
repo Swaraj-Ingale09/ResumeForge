@@ -17,7 +17,8 @@ async function refreshAccessToken(): Promise<string | null> {
     })
 
     if (res.ok) {
-      const data = await res.json()
+      const json = await res.json()
+      const data = json.data || json
       localStorage.setItem('rf_access_token', data.access)
       if (data.refresh) {
         localStorage.setItem('rf_refresh_token', data.refresh)
@@ -62,7 +63,8 @@ async function request<T>(
       const retryResponse = await fetch(url, { ...options, headers: { ...retryHeaders, ...options.headers } })
       if (retryResponse.ok) {
         if (retryResponse.status === 204) return undefined as T
-        return retryResponse.json()
+        const json = await retryResponse.json()
+        return (json.data ?? json) as T
       }
     }
     localStorage.removeItem('rf_access_token')
@@ -76,7 +78,8 @@ async function request<T>(
   }
 
   if (response.status === 204) return undefined as T
-  return response.json()
+  const json = await response.json()
+  return (json.data ?? json) as T
 }
 
 const RETRYABLE_STATUS_CODES = new Set([429, 500, 502, 503, 504])
