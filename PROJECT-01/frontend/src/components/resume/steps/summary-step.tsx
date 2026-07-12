@@ -4,6 +4,7 @@ import * as React from 'react'
 import { useResumeStore } from '@/stores/resume-store'
 import { useUIStore } from '@/stores/ui-store'
 import { Textarea } from '@/components/ui/textarea'
+import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -20,6 +21,7 @@ export function SummaryStep() {
   const { currentResume, updateSummary } = useResumeStore()
   const { addToast } = useUIStore()
   const [isGenerating, setIsGenerating] = React.useState(false)
+  const [hints, setHints] = React.useState('')
   const maxChars = 500
 
   if (!currentResume) return null
@@ -31,6 +33,7 @@ export function SummaryStep() {
         personal_info: currentResume.personal_info,
         experience: currentResume.experience,
         skills: currentResume.skills,
+        hints,
       })
       updateSummary(data.summary)
       addToast({ title: 'Summary generated', variant: 'success' })
@@ -55,6 +58,20 @@ export function SummaryStep() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-gray-700">
+              Hints / Key Points for AI
+            </label>
+            <Input
+              value={hints}
+              onChange={(e) => setHints(e.target.value)}
+              placeholder="e.g. 5 years of experience, led team of 8, built scalable microservices, AWS certified..."
+            />
+            <p className="text-xs text-gray-500">
+              Optional. Add key achievements, metrics, or context you want the AI to emphasize in your summary.
+            </p>
+          </div>
+
           <div className="relative">
             <Textarea
               value={currentResume.summary}

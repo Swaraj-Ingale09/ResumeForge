@@ -92,13 +92,14 @@ export function ProjectsStep() {
 
     setEnhancingId(projectId)
     try {
-      const data = await api.post<{ highlights: string[] }>('/resume/ai/enhance-project', {
-        name: project.name,
-        description: project.description,
-        technologies: project.technologies,
-        highlights: project.highlights,
+      const bulletText = project.highlights.filter(Boolean).join('\n')
+      const data = await api.post<{ enhanced_text: string; keywords: string[] }>('/analysis/bullets/generate/', {
+        resume: currentResume.id,
+        original_text: bulletText || `${project.name}: ${project.description || ''}. Technologies: ${project.technologies.join(', ')}`,
+        category: 'projects',
       })
-      updateProject(projectId, { highlights: data.highlights })
+      const enhanced = data.enhanced_text.split('\n').filter(Boolean)
+      updateProject(projectId, { highlights: enhanced.length > 0 ? enhanced : project.highlights })
       addToast({ title: 'Project highlights enhanced', variant: 'success' })
     } catch {
       addToast({ title: 'Failed to enhance project', variant: 'error' })

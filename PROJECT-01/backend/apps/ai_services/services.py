@@ -206,16 +206,19 @@ class AIService:
         personal_info: dict,
         experience: list,
         skills: list,
+        hints: str = "",
     ) -> dict:
         """Generate a professional summary for a resume."""
         personal_info_str = json.dumps(personal_info, indent=2) if personal_info else "Not provided"
         experience_str = json.dumps(experience, indent=2) if experience else "Not provided"
         skills_str = ", ".join([s.get("name", s) if isinstance(s, dict) else str(s) for s in skills]) if skills else "Not provided"
+        hints_str = hints if hints else "No additional context provided"
 
         prompt = SUMMARY_GENERATION_PROMPT.format(
             personal_info=personal_info_str,
             experience=experience_str,
             skills=skills_str,
+            hints=hints_str,
         )
 
         try:
@@ -228,6 +231,107 @@ class AIService:
         # Ensure valid structure
         if "summary" not in result:
             result["summary"] = ""
+
+        return result
+
+    def generate_resume_content(
+        self,
+        name: str,
+        target_role: str,
+        industry: str = "",
+        years_experience: str = "",
+        skills: list = None,
+        experience_text: str = "",
+        education_text: str = "",
+        about_me: str = "",
+    ) -> dict:
+        """Generate full resume content using AI."""
+        skills_str = ", ".join(skills) if skills else "Not provided"
+
+        prompt = f"""Generate a complete, professional resume based on the following information:
+
+Name: {name}
+Target Role: {target_role}
+Industry: {industry}
+Years of Experience: {years_experience}
+Skills: {skills_str}
+Experience: {experience_text or 'Not provided'}
+Education: {education_text or 'Not provided'}
+About Me: {about_me or 'Not provided'}
+
+Generate a complete resume with the following sections. Return valid JSON only:
+
+{{
+    "summary": "A compelling 3-4 sentence professional summary tailored to the target role",
+    "experience": [
+        {{
+            "position": "Job Title",
+            "company": "Company Name",
+            "location": "City, State",
+            "start_date": "MM/YYYY",
+            "end_date": "MM/YYYY or null",
+            "is_current": false,
+            "description": "Brief role description",
+            "highlights": [
+                "Achievement with quantified impact using strong action verbs",
+                "Another achievement with metrics and results"
+            ]
+        }}
+    ],
+    "education": [
+        {{
+            "institution": "University Name",
+            "degree": "Degree Type",
+            "field_of_study": "Field",
+            "start_date": "MM/YYYY",
+            "end_date": "MM/YYYY",
+            "gpa": ""
+        }}
+    ],
+    "skills": [
+        {{"name": "Skill Name", "category": "Programming Languages", "proficiency": "advanced"}}
+    ],
+    "projects": [
+        {{
+            "name": "Project Name",
+            "description": "Brief project description",
+            "url": "",
+            "github_url": "",
+            "technologies": ["Tech1", "Tech2"],
+            "highlights": ["Key achievement or feature"]
+        }}
+    ]
+}}
+
+Requirements:
+1. Summary must be compelling, keyword-rich, and tailored to {target_role}
+2. Experience highlights must use strong action verbs and include quantified achievements where possible
+3. Skills should be categorized properly (Programming Languages, Frameworks, Tools, Databases, etc.)
+4. Include 2-3 relevant projects if the role is technical
+5. All content should be ATS-optimized with relevant industry keywords
+6. Use professional language and avoid clichés"""
+
+        system = """You are an expert resume writer and career coach. Create professional, ATS-optimized resume content.
+Always respond with valid JSON only. No markdown, no explanations."""
+
+        try:
+            result = asyncio.run(self._generate_json_safe(prompt, system))
+        except RuntimeError:
+            import concurrent.futures
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+                result = pool.submit(asyncio.run, self._generate_json_safe(prompt, system)).result()
+
+        # Ensure valid structure
+        if "summary" not in result:
+            result["summary"] = ""
+        if "experience" not in result:
+            result["experience"] = []
+        if "education" not in result:
+            result["education"] = []
+        if "skills" not in result:
+            result["skills"] = []
+        if "projects" not in result:
+            result["projects"] = []
 
         return result
 
@@ -313,7 +417,7 @@ Return JSON:
 
     def analyze_skill_gap(
         self,
-        target_role: str,
+        target_role: str = "",
         job_description: str = "",
         current_skills: list = None,
         resume_data: dict = None,
@@ -326,18 +430,78 @@ Return JSON:
         if resume_data is None:
             resume_data = {}
 
+        # Build context for what the user provided
+        user_provided = []
+        if target_role:
+            user_provided.append(f"Target Role: {target_role}")
+        if job_description:
+            user_provided.append("A job description has been provided below.")
+        if current_skills:
+            user_provided.append(f"{len(current_skills)} current skills have been provided.")
+        if not user_provided:
+            user_provided.append("The user has not provided specific inputs. Perform a general career analysis.")
+
         current_skills_json = json.dumps(current_skills, indent=2) if current_skills else "No skills provided"
         if resume_data and not current_skills:
             current_skills_json = f"Resume Data:\n{json.dumps(resume_data, indent=2)}"
 
         job_description_section = ""
         if job_description:
-            job_description_section = f"JOB DESCRIPTION:\n{job_description}\n\nAnalyze the JD to determine required skills, importance levels, and role expectations."
+            job_description_section = f"JOB DESCRIPTION:\n{job_description}\n\nAnalyze the JD to determine the target role, required skills, importance levels, and role expectations."
+
+        # If no target role, infer from JD or skills
+        if not target_role:
+            if job_description:
+                target_role_display = "To be inferred from the job description below"
+            elif current_skills:
+                target_role_display = "To be inferred from the candidate's current skills"
+            else:
+                target_role_display = "General career analysis (no specific role)"
+        else:
+            target_role_display = target_role
+
+        # Build instructions based on what inputs are available
+        if current_skills and target_role:
+            skill_gap_instructions = (
+                "Compare the candidate's current skills against the target role requirements. "
+                "Identify matched skills, missing skills, and gaps. Provide the full learning plan, "
+                "market intelligence, and career trajectory."
+            )
+        elif current_skills and not target_role:
+            skill_gap_instructions = (
+                "The candidate provided their current skills but no target role. "
+                "Based on the skills and job description (if provided), infer the most appropriate target role. "
+                "Then compare the candidate's skills against that role. "
+                "Identify matched skills, missing skills, and gaps. "
+                "Provide the full learning plan, market intelligence, and career trajectory."
+            )
+        elif not current_skills and target_role:
+            skill_gap_instructions = (
+                "The candidate has NOT provided their current skills. "
+                "Perform a ROLE-BASED analysis: generate a comprehensive list of ALL skills typically required for this target role, "
+                "organized by importance (critical, important, nice_to_have). "
+                "Since there are no current skills to compare, set matched_skills to an empty array and "
+                "list ALL required skills as missing_skills with current_level set to 'none'. "
+                "Provide the full learning plan, market intelligence, and career trajectory as usual. "
+                "The executive summary should explain that this is a role-based analysis and encourage the user to add their skills for a personalized gap analysis."
+            )
+        else:
+            skill_gap_instructions = (
+                "The candidate provided only a job description. "
+                "From the job description, infer the target role, required skills, and experience level. "
+                "Then perform a ROLE-BASED analysis: generate a comprehensive list of ALL skills typically required for this inferred role, "
+                "organized by importance (critical, important, nice_to_have). "
+                "Since there are no current skills to compare, set matched_skills to an empty array and "
+                "list ALL required skills as missing_skills with current_level set to 'none'. "
+                "Provide the full learning plan, market intelligence, and career trajectory. "
+                "The executive summary should explain that this analysis is based on the job description provided."
+            )
 
         prompt = ANALYZE_GAP_PROMPT.format(
-            target_role=target_role,
+            target_role=target_role_display,
             job_description_section=job_description_section,
             current_skills_json=current_skills_json,
+            skill_gap_instructions=skill_gap_instructions,
         )
 
         try:

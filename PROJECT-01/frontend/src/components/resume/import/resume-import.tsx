@@ -3,6 +3,7 @@
 import React, { useState, useCallback } from 'react'
 import { useResumeStore } from '@/stores/resume-store'
 import { parseResumeText, type ParseResult } from '@/lib/resume-parser'
+import { parseFile } from '@/lib/file-parser'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
@@ -210,12 +211,9 @@ export function ResumeImport({ onClose }: ResumeImportProps) {
     try {
       let text = ''
 
-      if (file.type === 'text/plain') {
-        text = await file.text()
-      } else if (file.name.endsWith('.pdf')) {
-        text = await file.text()
-      } else if (file.name.endsWith('.docx') || file.name.endsWith('.doc')) {
-        text = await file.text()
+      if (file.name.endsWith('.pdf') || file.name.endsWith('.docx') || file.name.endsWith('.doc')) {
+        const parsed = await parseFile(file)
+        text = parsed.text
       } else {
         text = await file.text()
       }

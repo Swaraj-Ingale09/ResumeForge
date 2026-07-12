@@ -18,6 +18,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.token_blacklist.models import OutstandingToken, BlacklistedToken
 
 from .models import User, UserActivity, PasswordResetToken
+from .tasks import send_welcome_email_task
 from .serializers import (
     UserSerializer,
     UserCreateSerializer,
@@ -79,6 +80,10 @@ class UserViewSet(viewsets.ModelViewSet):
 
         user = serializer.save()
         refresh = RefreshToken.for_user(user)
+
+        # Send welcome email asynchronously
+        send_welcome_email_task.delay(str(user.id))
+
         return Response(
             {
                 "user": UserSerializer(user).data,

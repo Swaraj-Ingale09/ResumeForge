@@ -32,8 +32,16 @@ function severityColor(s: string) {
 export function GapVisualization({ analysis }: GapVisualizationProps) {
   const [expandedPriority, setExpandedPriority] = React.useState(true)
 
-  const matchPercentage = analysis.overall_match
-  const { matched_skills, missing_skills, nice_to_have_skills, radar_scores, priority_matrix } = analysis
+  const matchPercentage = analysis.overall_match ?? 0
+  const matched_skills = analysis.matched_skills ?? []
+  const missing_skills = analysis.missing_skills ?? []
+  const nice_to_have_skills = analysis.nice_to_have_skills ?? []
+  const radar_scores = analysis.radar_scores ?? {}
+  const priority_matrix = analysis.priority_matrix ?? {}
+  const highImpactLowEffort = priority_matrix.high_impact_low_effort ?? []
+  const highImpactHighEffort = priority_matrix.high_impact_high_effort ?? []
+  const lowImpactLowEffort = priority_matrix.low_impact_low_effort ?? []
+  const lowImpactHighEffort = priority_matrix.low_impact_high_effort ?? []
 
   const skillDemandData = [
     ...matched_skills.map((s) => ({
@@ -196,9 +204,9 @@ export function GapVisualization({ analysis }: GapVisualizationProps) {
                     <Zap className="h-4 w-4" />
                     High Impact, Low Effort — Learn First
                   </h4>
-                  {priority_matrix.high_impact_low_effort.length > 0 ? (
+                  {highImpactLowEffort.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
-                      {priority_matrix.high_impact_low_effort.map((s) => (
+                      {highImpactLowEffort.map((s) => (
                         <Badge key={s} className="bg-green-200 text-green-800">{s}</Badge>
                       ))}
                     </div>
@@ -211,9 +219,9 @@ export function GapVisualization({ analysis }: GapVisualizationProps) {
                     <Target className="h-4 w-4" />
                     High Impact, High Effort — Plan For
                   </h4>
-                  {priority_matrix.high_impact_high_effort.length > 0 ? (
+                  {highImpactHighEffort.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
-                      {priority_matrix.high_impact_high_effort.map((s) => (
+                      {highImpactHighEffort.map((s) => (
                         <Badge key={s} className="bg-orange-200 text-orange-800">{s}</Badge>
                       ))}
                     </div>
@@ -226,9 +234,9 @@ export function GapVisualization({ analysis }: GapVisualizationProps) {
                     <Clock className="h-4 w-4" />
                     Low Impact, Low Effort — Quick Wins
                   </h4>
-                  {priority_matrix.low_impact_low_effort.length > 0 ? (
+                  {lowImpactLowEffort.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
-                      {priority_matrix.low_impact_low_effort.map((s) => (
+                      {lowImpactLowEffort.map((s) => (
                         <Badge key={s} className="bg-blue-200 text-blue-800">{s}</Badge>
                       ))}
                     </div>
@@ -240,9 +248,9 @@ export function GapVisualization({ analysis }: GapVisualizationProps) {
                   <h4 className="mb-2 flex items-center gap-2 text-sm font-bold text-gray-600">
                     Low Impact, High Effort — Deprioritize
                   </h4>
-                  {priority_matrix.low_impact_high_effort.length > 0 ? (
+                  {lowImpactHighEffort.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
-                      {priority_matrix.low_impact_high_effort.map((s) => (
+                      {lowImpactHighEffort.map((s) => (
                         <Badge key={s} className="bg-gray-200 text-gray-700">{s}</Badge>
                       ))}
                     </div>

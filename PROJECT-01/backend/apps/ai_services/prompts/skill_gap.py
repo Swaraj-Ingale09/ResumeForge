@@ -75,6 +75,8 @@ TARGET ROLE: {target_role}
 CANDIDATE'S CURRENT SKILLS:
 {current_skills_json}
 
+{skill_gap_instructions}
+
 Perform a multi-dimensional analysis and return:
 
 {{

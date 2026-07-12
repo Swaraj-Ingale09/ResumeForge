@@ -8,6 +8,8 @@ from apps.ai_services.views import (
     PromptTemplateViewSet,
     AIUsageLogViewSet,
     AIUsageSummaryViewSet,
+    generate_summary,
+    generate_resume_content,
 )
 
 router = DefaultRouter()
@@ -16,5 +18,7 @@ router.register(r"usage/logs", AIUsageLogViewSet, basename="ai-usage-log")
 router.register(r"usage/summaries", AIUsageSummaryViewSet, basename="ai-usage-summary")
 
 urlpatterns = [
+    path("generate-summary/", generate_summary, name="ai-generate-summary"),
+    path("generate-resume-content/", generate_resume_content, name="ai-generate-resume-content"),
     path("", include(router.urls)),
 ]

@@ -28,6 +28,31 @@ export default function HomePage() {
 
   return (
     <div className="relative min-h-screen overflow-x-hidden">
+      {/* JSON-LD Structured Data */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'WebApplication',
+            name: 'ResumeForge',
+            url: 'http://localhost:3000',
+            description: 'AI-powered resume builder, analyzer, and career operating system. Build ATS-optimized resumes, get AI feedback, and land your dream job.',
+            applicationCategory: 'BusinessApplication',
+            operatingSystem: 'Web',
+            offers: {
+              '@type': 'Offer',
+              price: '0',
+              priceCurrency: 'USD',
+            },
+            aggregateRating: {
+              '@type': 'AggregateRating',
+              ratingValue: '4.9',
+              ratingCount: '12000',
+            },
+          }),
+        }}
+      />
       <GrainOverlay />
       <ScrollProgress />
       <SectionIndicator sections={landingSections} labels={sectionLabels} />

@@ -9,6 +9,7 @@ import { EducationStep } from '@/components/resume/steps/education-step'
 import { SkillsStep } from '@/components/resume/steps/skills-step'
 import { ProjectsStep } from '@/components/resume/steps/projects-step'
 import { CertificationsStep } from '@/components/resume/steps/certifications-step'
+import { CoverLetterStep } from '@/components/resume/steps/cover-letter-step'
 import { ResumePreview } from '@/components/resume/preview/resume-preview'
 import { BuilderToolbar } from '@/components/resume/toolbar/builder-toolbar'
 import { ATSScorePanel } from '@/components/resume/panels/ats-score-panel'
@@ -28,6 +29,7 @@ import {
   Sparkles,
   Target,
   GitBranch,
+  Mail,
 } from 'lucide-react'
 import { RESUME_STEPS } from '@/types'
 
@@ -39,6 +41,7 @@ const STEP_COMPONENTS: Record<string, React.FC> = {
   skills: SkillsStep,
   projects: ProjectsStep,
   certifications: CertificationsStep,
+  'cover-letter': CoverLetterStep,
 }
 
 const STEP_ICONS: Record<string, React.ReactNode> = {
@@ -49,6 +52,7 @@ const STEP_ICONS: Record<string, React.ReactNode> = {
   skills: <FileText className="h-4 w-4" />,
   projects: <FileText className="h-4 w-4" />,
   certifications: <FileText className="h-4 w-4" />,
+  'cover-letter': <Mail className="h-4 w-4" />,
 }
 
 function CompletionBar({ percentage }: { percentage: number }) {
@@ -372,9 +376,11 @@ export function ResumeBuilder() {
                 <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-400">
                   Live Preview
                 </h4>
-                <span className="text-[10px] text-gray-400">
-                  {Math.round(previewScale * 100)}%
-                </span>
+                <div className="flex items-center gap-3">
+                  <span className="text-[10px] text-gray-400">
+                    {Math.round(previewScale * 100)}%
+                  </span>
+                </div>
               </div>
               <div className="flex-1 overflow-auto p-4">
                 <ResumePreview fluid scale={previewScale} />

@@ -15,6 +15,9 @@ interface CareerTrajectoryProps {
 }
 
 export function CareerTrajectoryPanel({ data, targetRole }: CareerTrajectoryProps) {
+  const intermediate_roles = data?.intermediate_roles ?? []
+  const acceleration_opportunities = data?.acceleration_opportunities ?? []
+
   return (
     <Card>
       <CardHeader>
@@ -70,14 +73,14 @@ export function CareerTrajectoryPanel({ data, targetRole }: CareerTrajectoryProp
         </div>
 
         {/* Intermediate Roles */}
-        {data.intermediate_roles.length > 0 && (
+        {intermediate_roles.length > 0 && (
           <div className="space-y-3">
             <h4 className="flex items-center gap-2 text-sm font-bold">
               <Star className="h-4 w-4 text-yellow-500" />
               Stepping Stone Roles
             </h4>
             <div className="space-y-3">
-              {data.intermediate_roles.map((role, i) => (
+              {intermediate_roles.map((role, i) => (
                 <div key={i} className="relative rounded-lg border border-l-4 border-l-indigo-400 p-4">
                   <div className="flex items-start justify-between">
                     <div>
@@ -91,13 +94,13 @@ export function CareerTrajectoryPanel({ data, targetRole }: CareerTrajectoryProp
                     <ChevronRight className="h-4 w-4 text-gray-400" />
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1">
-                    {role.skills_to_gain.map((skill) => (
+                    {(role.skills_to_gain ?? []).map((skill) => (
                       <Badge key={skill} variant="outline" className="text-[10px]">
                         {skill}
                       </Badge>
                     ))}
                   </div>
-                  {i < data.intermediate_roles.length - 1 && (
+                  {i < intermediate_roles.length - 1 && (
                     <div className="absolute -bottom-3 left-8 h-3 w-0.5 bg-indigo-200" />
                   )}
                 </div>
@@ -107,14 +110,14 @@ export function CareerTrajectoryPanel({ data, targetRole }: CareerTrajectoryProp
         )}
 
         {/* Acceleration Opportunities */}
-        {data.acceleration_opportunities.length > 0 && (
+        {acceleration_opportunities.length > 0 && (
           <div className="rounded-lg border border-green-200 bg-green-50 p-4">
             <h4 className="mb-2 flex items-center gap-2 text-sm font-bold text-green-700">
               <Rocket className="h-4 w-4" />
               Acceleration Opportunities
             </h4>
             <ul className="space-y-1.5">
-              {data.acceleration_opportunities.map((opp, i) => (
+              {acceleration_opportunities.map((opp, i) => (
                 <li key={i} className="flex items-start gap-2 text-sm text-green-700">
                   <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-green-400" />
                   {opp}

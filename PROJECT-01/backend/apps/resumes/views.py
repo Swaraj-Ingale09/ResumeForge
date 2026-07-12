@@ -112,9 +112,25 @@ class ResumeViewSet(viewsets.ModelViewSet):
             )
         return Response(ResumeDetailSerializer(new_resume).data, status=status.HTTP_201_CREATED)
 
-    @action(detail=False, methods=["get"], url_path="public/(?P<token>[^/.]+)")
+    @action(detail=True, methods=["post"])
+    def share(self, request: Request, pk: str = None) -> Response:
+        """Toggle public sharing and return the share URL."""
+        resume = self.get_object()
+        resume.is_public = not resume.is_public
+        if resume.is_public and not resume.public_token:
+            resume.public_token = str(uuid.uuid4()).replace("-", "")[:16]
+        elif not resume.is_public:
+            resume.public_token = None
+        resume.save(update_fields=["is_public", "public_token"])
+        return Response({
+            "is_public": resume.is_public,
+            "share_token": resume.public_token,
+            "share_url": f"/shared/{resume.public_token}" if resume.public_token else None,
+        })
+
+    @action(detail=False, methods=["get"], url_path="public/(?P<token>[^/.]+)", permission_classes=[permissions.AllowAny])
     def public_view(self, request: Request, token: str = None) -> Response:
-        """Get a public resume by token."""
+        """Get a public resume by token (no auth required)."""
         try:
             resume = Resume.objects.get(public_token=token, is_public=True)
         except Resume.DoesNotExist:

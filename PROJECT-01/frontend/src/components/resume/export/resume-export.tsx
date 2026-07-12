@@ -7,6 +7,18 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { PDFExportButton } from './pdf-export-button'
 import {
+  Document,
+  Packer,
+  Paragraph,
+  TextRun,
+  HeadingLevel,
+  AlignmentType,
+  TabStopType,
+  TabStopPosition,
+  BorderStyle,
+  convertInchesToTwip,
+} from 'docx'
+import {
   FileText,
   File,
   Share2,
@@ -35,66 +47,185 @@ export function ResumeExport({ onClose }: ResumeExportProps) {
       const { personal_info, summary, experience, education, skills, projects, certifications } = currentResume
       const fullName = [personal_info.first_name, personal_info.last_name].filter(Boolean).join(' ')
 
-      let html = `
-        <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
-        <head><meta charset="utf-8"><title>${currentResume.title}</title></head>
-        <body style="font-family: Calibri, sans-serif; font-size: 11pt;">
-        <h1 style="text-align: center; margin-bottom: 5pt;">${fullName}</h1>
-        <p style="text-align: center; color: #666; margin-bottom: 5pt;">${personal_info.professional_title || ''}</p>
-        <p style="text-align: center; color: #666; font-size: 10pt;">
-          ${[personal_info.email, personal_info.phone, personal_info.location].filter(Boolean).join(' | ')}
-        </p>
-        <hr/>
-      `
+      const children: Paragraph[] = []
 
-      if (summary) {
-        html += `<h2 style="border-bottom: 1px solid #ccc; padding-bottom: 3pt;">Professional Summary</h2><p>${summary}</p>`
+      // Name
+      children.push(new Paragraph({
+        children: [new TextRun({ text: fullName, bold: true, size: 28, font: 'Calibri' })],
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 100 },
+      }))
+
+      // Title
+      if (personal_info.professional_title) {
+        children.push(new Paragraph({
+          children: [new TextRun({ text: personal_info.professional_title, size: 22, color: '666666', font: 'Calibri' })],
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 100 },
+        }))
       }
 
+      // Contact line
+      const contactParts = [personal_info.email, personal_info.phone, personal_info.location].filter(Boolean)
+      if (contactParts.length > 0) {
+        children.push(new Paragraph({
+          children: [new TextRun({ text: contactParts.join(' | '), size: 20, color: '666666', font: 'Calibri' })],
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 200 },
+        }))
+      }
+
+      // Divider
+      children.push(new Paragraph({
+        border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: 'CCCCCC' } },
+        spacing: { after: 200 },
+      }))
+
+      // Summary
+      if (summary) {
+        children.push(new Paragraph({
+          children: [new TextRun({ text: 'PROFESSIONAL SUMMARY', bold: true, size: 24, font: 'Calibri' })],
+          heading: HeadingLevel.HEADING_2,
+          spacing: { before: 200, after: 100 },
+        }))
+        children.push(new Paragraph({
+          children: [new TextRun({ text: summary, size: 22, font: 'Calibri' })],
+          spacing: { after: 200 },
+        }))
+      }
+
+      // Experience
       if (experience.length > 0) {
-        html += `<h2 style="border-bottom: 1px solid #ccc; padding-bottom: 3pt;">Experience</h2>`
+        children.push(new Paragraph({
+          children: [new TextRun({ text: 'EXPERIENCE', bold: true, size: 24, font: 'Calibri' })],
+          heading: HeadingLevel.HEADING_2,
+          spacing: { before: 200, after: 100 },
+        }))
         experience.forEach((exp) => {
-          html += `<p><strong>${exp.position}</strong>${exp.company ? ` — ${exp.company}` : ''}</p>`
-          if (exp.highlights.filter(Boolean).length > 0) {
-            html += '<ul>'
-            exp.highlights.filter(Boolean).forEach((h) => { html += `<li>${h}</li>` })
-            html += '</ul>'
+          children.push(new Paragraph({
+            children: [
+              new TextRun({ text: exp.position || '', bold: true, size: 22, font: 'Calibri' }),
+              new TextRun({ text: exp.company ? ` — ${exp.company}` : '', size: 22, font: 'Calibri' }),
+            ],
+            spacing: { before: 100 },
+          }))
+          if (exp.start_date) {
+            children.push(new Paragraph({
+              children: [new TextRun({
+                text: `${exp.start_date} - ${exp.is_current ? 'Present' : exp.end_date || ''}`,
+                size: 20, italics: true, color: '888888', font: 'Calibri',
+              })],
+              spacing: { after: 50 },
+            }))
+          }
+          exp.highlights.filter(Boolean).forEach((h) => {
+            children.push(new Paragraph({
+              children: [new TextRun({ text: `\u2022 ${h}`, size: 22, font: 'Calibri' })],
+              indent: { left: convertInchesToTwip(0.25) },
+              spacing: { after: 30 },
+            }))
+          })
+        })
+      }
+
+      // Education
+      if (education.length > 0) {
+        children.push(new Paragraph({
+          children: [new TextRun({ text: 'EDUCATION', bold: true, size: 24, font: 'Calibri' })],
+          heading: HeadingLevel.HEADING_2,
+          spacing: { before: 200, after: 100 },
+        }))
+        education.forEach((edu) => {
+          children.push(new Paragraph({
+            children: [
+              new TextRun({
+                text: `${edu.degree || ''}${edu.field_of_study ? ` in ${edu.field_of_study}` : ''}`,
+                bold: true, size: 22, font: 'Calibri',
+              }),
+              new TextRun({ text: edu.institution ? ` — ${edu.institution}` : '', size: 22, font: 'Calibri' }),
+            ],
+            spacing: { after: 50 },
+          }))
+        })
+      }
+
+      // Skills
+      if (skills.length > 0) {
+        children.push(new Paragraph({
+          children: [new TextRun({ text: 'SKILLS', bold: true, size: 24, font: 'Calibri' })],
+          heading: HeadingLevel.HEADING_2,
+          spacing: { before: 200, after: 100 },
+        }))
+        children.push(new Paragraph({
+          children: [new TextRun({ text: skills.map((s) => s.name).join(', '), size: 22, font: 'Calibri' })],
+          spacing: { after: 200 },
+        }))
+      }
+
+      // Projects
+      if (projects.length > 0) {
+        children.push(new Paragraph({
+          children: [new TextRun({ text: 'PROJECTS', bold: true, size: 24, font: 'Calibri' })],
+          heading: HeadingLevel.HEADING_2,
+          spacing: { before: 200, after: 100 },
+        }))
+        projects.forEach((proj) => {
+          children.push(new Paragraph({
+            children: [
+              new TextRun({ text: proj.name || '', bold: true, size: 22, font: 'Calibri' }),
+              new TextRun({ text: proj.description ? `: ${proj.description}` : '', size: 22, font: 'Calibri' }),
+            ],
+            spacing: { after: 50 },
+          }))
+          if (proj.technologies.length > 0) {
+            children.push(new Paragraph({
+              children: [new TextRun({ text: `Tech: ${proj.technologies.join(', ')}`, size: 20, italics: true, color: '888888', font: 'Calibri' })],
+              indent: { left: convertInchesToTwip(0.25) },
+              spacing: { after: 50 },
+            }))
           }
         })
       }
 
-      if (education.length > 0) {
-        html += `<h2 style="border-bottom: 1px solid #ccc; padding-bottom: 3pt;">Education</h2>`
-        education.forEach((edu) => {
-          html += `<p><strong>${edu.degree}${edu.field_of_study ? ` in ${edu.field_of_study}` : ''}</strong> — ${edu.institution}</p>`
-        })
-      }
-
-      if (skills.length > 0) {
-        html += `<h2 style="border-bottom: 1px solid #ccc; padding-bottom: 3pt;">Skills</h2><p>${skills.map((s) => s.name).join(', ')}</p>`
-      }
-
-      if (projects.length > 0) {
-        html += `<h2 style="border-bottom: 1px solid #ccc; padding-bottom: 3pt;">Projects</h2>`
-        projects.forEach((proj) => {
-          html += `<p><strong>${proj.name}</strong>: ${proj.description || ''}</p>`
-        })
-      }
-
+      // Certifications
       if (certifications.length > 0) {
-        html += `<h2 style="border-bottom: 1px solid #ccc; padding-bottom: 3pt;">Certifications</h2>`
+        children.push(new Paragraph({
+          children: [new TextRun({ text: 'CERTIFICATIONS', bold: true, size: 24, font: 'Calibri' })],
+          heading: HeadingLevel.HEADING_2,
+          spacing: { before: 200, after: 100 },
+        }))
         certifications.forEach((cert) => {
-          html += `<p><strong>${cert.name}</strong> — ${cert.issuer}</p>`
+          children.push(new Paragraph({
+            children: [
+              new TextRun({ text: cert.name || '', bold: true, size: 22, font: 'Calibri' }),
+              new TextRun({ text: cert.issuer ? ` — ${cert.issuer}` : '', size: 22, font: 'Calibri' }),
+            ],
+            spacing: { after: 50 },
+          }))
         })
       }
 
-      html += '</body></html>'
+      const doc = new Document({
+        sections: [{
+          properties: {
+            page: {
+              margin: {
+                top: convertInchesToTwip(0.75),
+                right: convertInchesToTwip(0.75),
+                bottom: convertInchesToTwip(0.75),
+                left: convertInchesToTwip(0.75),
+              },
+            },
+          },
+          children,
+        }],
+      })
 
-      const blob = new Blob([html], { type: 'application/msword' })
+      const blob = await Packer.toBlob(doc)
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `${currentResume.title || 'resume'}.doc`
+      a.download = `${currentResume.title || 'resume'}.docx`
       a.click()
       URL.revokeObjectURL(url)
 
@@ -176,9 +307,21 @@ export function ResumeExport({ onClose }: ResumeExportProps) {
   }
 
   const handleGenerateShareLink = async () => {
-    const link = `https://resumeforge.dev/shared/${currentResume.id}`
-    setShareLink(link)
-    addToast({ title: 'Share link generated', variant: 'success' })
+    try {
+      const data = await api.post<{ share_url: string; share_token: string }>(
+        `/resumes/${currentResume.id}/share/`,
+      )
+      if (data.share_url) {
+        const fullUrl = `${window.location.origin}${data.share_url}`
+        setShareLink(fullUrl)
+        addToast({ title: 'Share link generated', variant: 'success' })
+      } else {
+        setShareLink(null)
+        addToast({ title: 'Sharing disabled', variant: 'success' })
+      }
+    } catch {
+      addToast({ title: 'Failed to generate share link', variant: 'error' })
+    }
   }
 
   const handleCopyLink = () => {

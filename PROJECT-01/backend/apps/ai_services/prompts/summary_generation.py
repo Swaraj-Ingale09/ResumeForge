@@ -23,11 +23,15 @@ Work Experience:
 Skills:
 {skills}
 
+Additional Hints/Context:
+{hints}
+
 Create a compelling 3-4 sentence professional summary that:
 1. Highlights the candidate's key qualifications and years of experience
 2. Mentions relevant skills and expertise areas
 3. Conveys career objectives or value proposition
 4. Uses industry-relevant keywords for ATS optimization
+5. Incorporates the additional hints/context if provided to personalize the summary
 
 Return your response in the following JSON format:
 {{

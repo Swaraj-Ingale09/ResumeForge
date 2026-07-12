@@ -151,16 +151,29 @@ export function SkillGapAnalyzer() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <Select value={targetRole} onValueChange={setTargetRole}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select your target role" />
-                </SelectTrigger>
-                <SelectContent>
-                  {TARGET_ROLES.map((role) => (
-                    <SelectItem key={role} value={role}>{role}</SelectItem>
+              <div className="space-y-2">
+                <Input
+                  placeholder="e.g. Senior Frontend Engineer, React Developer, DevOps Lead..."
+                  value={targetRole}
+                  onChange={(e) => setTargetRole(e.target.value)}
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  {TARGET_ROLES.slice(0, 6).map((role) => (
+                    <button
+                      key={role}
+                      type="button"
+                      onClick={() => setTargetRole(role)}
+                      className={`rounded-full px-2.5 py-1 text-xs transition-colors ${
+                        targetRole === role
+                          ? 'bg-foreground text-background'
+                          : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                      }`}
+                    >
+                      {role}
+                    </button>
                   ))}
-                </SelectContent>
-              </Select>
+                </div>
+              </div>
 
               <div className="space-y-2">
                 <label className="text-sm font-medium">Job Description (Optional)</label>
@@ -177,7 +190,10 @@ export function SkillGapAnalyzer() {
 
           {/* AI Skill Extraction */}
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-gray-500">Current Skills</h3>
+            <div>
+              <h3 className="text-sm font-medium text-gray-500">Current Skills</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">Optional — add your skills for a personalized gap analysis</p>
+            </div>
             <Button
               variant="outline"
               size="sm"
@@ -248,7 +264,7 @@ export function SkillGapAnalyzer() {
                 ))}
                 {currentSkills.length === 0 && (
                   <p className="text-sm text-gray-400">
-                    No skills added. Use AI extraction or add skills manually.
+                    No skills added yet. You can still analyze based on your target role, or add skills for a more personalized analysis.
                   </p>
                 )}
               </div>
@@ -258,7 +274,7 @@ export function SkillGapAnalyzer() {
           {/* Analyze Button */}
           <Button
             onClick={handleAnalyze}
-            disabled={!targetRole || currentSkills.length === 0 || isAnalyzing}
+            disabled={isAnalyzing || (!targetRole && !jobDescription && currentSkills.length === 0)}
             className="w-full gap-2"
             size="lg"
           >
@@ -315,11 +331,11 @@ export function SkillGapAnalyzer() {
 
         {/* RESULTS TAB */}
         <TabsContent value="results" className="space-y-6">
-          {analysis && (
+          {analysis ? (
             <>
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold">
-                  Results: {analysis.target_role}
+                  Results: {analysis.target_role || 'Skill Gap Analysis'}
                 </h2>
                 <Button variant="outline" size="sm" onClick={() => setActiveTab('input')}>
                   New Analysis
@@ -343,7 +359,7 @@ export function SkillGapAnalyzer() {
                   {analysis.market_intelligence && (
                     <MarketIntelligencePanel
                       data={analysis.market_intelligence}
-                      missingSkills={analysis.missing_skills.map((s) => s.name)}
+                      missingSkills={(analysis.missing_skills ?? []).map((s) => s.name)}
                     />
                   )}
                 </TabsContent>
@@ -359,7 +375,7 @@ export function SkillGapAnalyzer() {
 
                 <TabsContent value="learning">
                   <LearningRecommendations
-                    missingSkills={analysis.missing_skills}
+                    missingSkills={analysis.missing_skills ?? []}
                     learningPlan={(analysis.ai_raw_response as Record<string, unknown>)?.learning_plan as any}
                   />
                 </TabsContent>
@@ -369,6 +385,20 @@ export function SkillGapAnalyzer() {
                 </TabsContent>
               </Tabs>
             </>
+          ) : (
+            <Card className="border-dashed">
+              <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+                <BarChart3 className="h-12 w-12 text-muted-foreground mb-4" />
+                <h3 className="text-lg font-semibold mb-2">No Analysis Yet</h3>
+                <p className="text-sm text-muted-foreground max-w-md">
+                  Enter a target role, paste a job description, or add your current skills — then click "Analyze Skill Gap" to get started.
+                </p>
+                <Button variant="outline" className="mt-4 gap-2" onClick={() => setActiveTab('input')}>
+                  <Search className="h-4 w-4" />
+                  Start Analysis
+                </Button>
+              </CardContent>
+            </Card>
           )}
         </TabsContent>
 
@@ -376,9 +406,9 @@ export function SkillGapAnalyzer() {
         <TabsContent value="compare" className="space-y-6">
           {analysis && (
             <SkillComparison
-              requiredSkills={analysis.required_skills}
-              matchedSkills={analysis.matched_skills}
-              missingSkills={analysis.missing_skills}
+              requiredSkills={analysis.required_skills ?? []}
+              matchedSkills={analysis.matched_skills ?? []}
+              missingSkills={analysis.missing_skills ?? []}
             />
           )}
         </TabsContent>

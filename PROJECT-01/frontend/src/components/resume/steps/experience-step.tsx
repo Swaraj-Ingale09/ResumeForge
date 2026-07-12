@@ -74,13 +74,14 @@ export function ExperienceStep() {
 
     setEnhancingId(expId)
     try {
-      const data = await api.post<{ highlights: string[] }>('/resume/ai/enhance-bullets', {
-        position: exp.position,
-        company: exp.company,
-        description: exp.description,
-        highlights: exp.highlights,
+      const bulletText = exp.highlights.filter(Boolean).join('\n')
+      const data = await api.post<{ enhanced_text: string; keywords: string[] }>('/analysis/bullets/generate/', {
+        resume: currentResume.id,
+        original_text: bulletText || `${exp.position} at ${exp.company}. ${exp.description || ''}`,
+        category: 'experience',
       })
-      updateExperience(expId, { highlights: data.highlights })
+      const enhanced = data.enhanced_text.split('\n').filter(Boolean)
+      updateExperience(expId, { highlights: enhanced.length > 0 ? enhanced : exp.highlights })
       addToast({ title: 'Bullets enhanced with AI', variant: 'success' })
     } catch {
       addToast({ title: 'Failed to enhance bullets', variant: 'error' })

@@ -9,47 +9,66 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { ParsedOutput } from './parsed-output'
 import { AtsReport } from './ats-report'
 import { FormatChecker } from './format-checker'
+import { parseFile } from '@/lib/file-parser'
+import { analyzeResume, type AtsAnalysisResult } from '@/lib/ats-simulator-engine'
 import {
   Upload,
   FileText,
   Play,
   AlertCircle,
   CheckCircle2,
-  XCircle,
-  Search,
   Eye,
   RefreshCw,
+  Loader2,
 } from 'lucide-react'
 
 interface AtsSimulatorProps {
-  onUpload?: (file: File) => void
-  onSimulate?: () => void
-  isSimulating?: boolean
   className?: string
 }
 
-export function AtsSimulator({
-  onUpload,
-  onSimulate,
-  isSimulating = false,
-  className,
-}: AtsSimulatorProps) {
+export function AtsSimulator({ className }: AtsSimulatorProps) {
   const [file, setFile] = React.useState<File | null>(null)
+  const [isParsing, setIsParsing] = React.useState(false)
   const [simulationComplete, setSimulationComplete] = React.useState(false)
   const [activeTab, setActiveTab] = React.useState('upload')
+  const [analysisResult, setAnalysisResult] = React.useState<AtsAnalysisResult | null>(null)
+  const [error, setError] = React.useState<string | null>(null)
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0]
     if (selectedFile) {
       setFile(selectedFile)
-      onUpload?.(selectedFile)
+      setSimulationComplete(false)
+      setAnalysisResult(null)
+      setError(null)
     }
   }
 
-  const handleSimulate = () => {
-    onSimulate?.()
-    setSimulationComplete(true)
-    setActiveTab('parsed')
+  const handleSimulate = async () => {
+    if (!file) return
+
+    setIsParsing(true)
+    setError(null)
+
+    try {
+      const parsed = await parseFile(file)
+
+      if (!parsed.text || parsed.text.trim().length === 0) {
+        setError('Could not extract text from this file. It may be image-based or corrupted.')
+        setIsParsing(false)
+        return
+      }
+
+      const result = analyzeResume(parsed)
+      setAnalysisResult(result)
+      setSimulationComplete(true)
+      setActiveTab('parsed')
+    } catch (err) {
+      console.error('Analysis error:', err)
+      setError('Failed to analyze the file. Please try a different file.')
+    } finally {
+      setIsParsing(false)
+    }
   }
 
   return (
@@ -69,7 +88,7 @@ export function AtsSimulator({
             ATS Report
           </TabsTrigger>
           <TabsTrigger value="format">
-            <Search className="mr-2 h-4 w-4" />
+            <AlertCircle className="mr-2 h-4 w-4" />
             Format Check
           </TabsTrigger>
         </TabsList>
@@ -90,7 +109,7 @@ export function AtsSimulator({
                 </p>
                 <input
                   type="file"
-                  accept=".pdf,.doc,.docx"
+                  accept=".pdf,.doc,.docx,.txt"
                   onChange={handleFileChange}
                   className="hidden"
                   id="resume-upload"
@@ -100,9 +119,15 @@ export function AtsSimulator({
                   Choose File
                 </label>
                 <p className="mt-4 text-xs text-gray-400">
-                  Supports PDF, DOC, DOCX (Max 5MB)
+                  Supports PDF, DOCX, TXT (Max 5MB)
                 </p>
               </div>
+
+              {error && (
+                <div className="rounded-lg bg-red-50 border border-red-200 p-4 text-sm text-red-700">
+                  {error}
+                </div>
+              )}
 
               {file && (
                 <div className="flex items-center justify-between rounded-lg bg-gray-50 p-4">
@@ -115,11 +140,11 @@ export function AtsSimulator({
                       </p>
                     </div>
                   </div>
-                  <Button onClick={handleSimulate} disabled={isSimulating}>
-                    {isSimulating ? (
+                  <Button onClick={handleSimulate} disabled={isParsing}>
+                    {isParsing ? (
                       <>
-                        <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                        Parsing...
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Analyzing...
                       </>
                     ) : (
                       <>
@@ -144,8 +169,8 @@ export function AtsSimulator({
                 </div>
                 <div className="rounded-lg border p-4">
                   <AlertCircle className="h-8 w-8 text-yellow-500 mb-2" />
-                  <h3 className="font-medium">Layout Detection</h3>
-                  <p className="text-sm text-gray-500">Detect tables, columns, images</p>
+                  <h3 className="font-medium">Real Analysis</h3>
+                  <p className="text-sm text-gray-500">Genuine ATS compatibility scoring</p>
                 </div>
               </div>
             </CardContent>
@@ -153,8 +178,8 @@ export function AtsSimulator({
         </TabsContent>
 
         <TabsContent value="parsed" className="mt-6">
-          {simulationComplete ? (
-            <ParsedOutput />
+          {simulationComplete && analysisResult ? (
+            <ParsedOutput result={analysisResult} />
           ) : (
             <Card>
               <CardContent className="flex flex-col items-center justify-center py-12">
@@ -173,8 +198,8 @@ export function AtsSimulator({
         </TabsContent>
 
         <TabsContent value="report" className="mt-6">
-          {simulationComplete ? (
-            <AtsReport />
+          {simulationComplete && analysisResult ? (
+            <AtsReport result={analysisResult} />
           ) : (
             <Card>
               <CardContent className="flex flex-col items-center justify-center py-12">
@@ -193,12 +218,12 @@ export function AtsSimulator({
         </TabsContent>
 
         <TabsContent value="format" className="mt-6">
-          {simulationComplete ? (
-            <FormatChecker />
+          {simulationComplete && analysisResult ? (
+            <FormatChecker result={analysisResult} />
           ) : (
             <Card>
               <CardContent className="flex flex-col items-center justify-center py-12">
-                <Search className="h-12 w-12 text-gray-300 mb-4" />
+                <AlertCircle className="h-12 w-12 text-gray-300 mb-4" />
                 <p className="text-gray-500">Upload and parse a resume first</p>
                 <Button
                   variant="outline"

@@ -188,6 +188,7 @@ export const RESUME_STEPS: ResumeStep[] = [
   { id: 'skills', label: 'Skills', icon: 'Wrench' },
   { id: 'projects', label: 'Projects', icon: 'FolderOpen' },
   { id: 'certifications', label: 'Certifications', icon: 'Award' },
+  { id: 'cover-letter', label: 'Cover Letter', icon: 'Mail' },
 ]
 
 export interface PaginatedResponse<T> {

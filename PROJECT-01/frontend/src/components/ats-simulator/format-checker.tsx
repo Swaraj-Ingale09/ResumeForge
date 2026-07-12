@@ -15,74 +15,33 @@ import {
   Columns,
   Binary,
   FileWarning,
+  FileText,
+  Link,
+  List,
+  Calendar,
+  Hash,
+  Globe,
 } from 'lucide-react'
-
-interface FormatCheck {
-  id: string
-  name: string
-  description: string
-  status: 'pass' | 'warning' | 'fail'
-  icon: React.ElementType
-  details: string
-}
+import type { AtsAnalysisResult, FormatCheck as FormatCheckType } from '@/lib/ats-simulator-engine'
 
 interface FormatCheckerProps {
+  result: AtsAnalysisResult
   className?: string
 }
 
-const defaultChecks: FormatCheck[] = [
-  {
-    id: 'tables',
-    name: 'Table Usage',
-    description: 'Detects if tables are used for layout',
-    status: 'warning',
-    icon: Table,
-    details: '1 table detected. Tables can confuse ATS parsing. Use columns or simple text instead.',
-  },
-  {
-    id: 'images',
-    name: 'Image/Icon Detection',
-    description: 'Checks for images, icons, or graphics',
-    status: 'fail',
-    icon: Image,
-    details: '3 images detected. ATS cannot read images. Replace with text descriptions.',
-  },
-  {
-    id: 'fonts',
-    name: 'Font Compatibility',
-    description: 'Analyzes font usage and compatibility',
-    status: 'pass',
-    icon: Type,
-    details: 'Standard fonts detected (Arial, Calibri). Good compatibility.',
-  },
-  {
-    id: 'headers',
-    name: 'Header Hierarchy',
-    description: 'Checks proper heading structure',
-    status: 'pass',
-    icon: Layout,
-    details: 'Clear section headers detected: H1 for name, H2 for sections.',
-  },
-  {
-    id: 'columns',
-    name: 'Column Layout',
-    description: 'Detects multi-column layouts',
-    status: 'warning',
-    icon: Columns,
-    details: '2-column layout detected. Some ATS may read columns in wrong order.',
-  },
-  {
-    id: 'binary',
-    name: 'Binary Content',
-    description: 'Checks for embedded binary objects',
-    status: 'fail',
-    icon: Binary,
-    details: '1 embedded object found. Remove all embedded content for better parsing.',
-  },
-]
+const checkIcons: Record<string, React.ElementType> = {
+  'file-size': FileText,
+  'length': Hash,
+  'contact': Link,
+  'encoding': Globe,
+  'dates': Calendar,
+  'sections': Layout,
+  'urls': Link,
+  'bullets': List,
+}
 
-export function FormatChecker({ className }: FormatCheckerProps) {
-  const [checks, setChecks] = React.useState(defaultChecks)
+export function FormatChecker({ result, className }: FormatCheckerProps) {
+  const checks = result.formatChecks
 
   const passCount = checks.filter((c) => c.status === 'pass').length
   const warningCount = checks.filter((c) => c.status === 'warning').length
@@ -132,34 +91,37 @@ export function FormatChecker({ className }: FormatCheckerProps) {
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            {checks.map((check) => (
-              <div
-                key={check.id}
-                className={cn(
-                  'rounded-lg border p-4 transition-all',
-                  getStatusColor(check.status)
-                )}
-              >
-                <div className="flex items-start gap-4">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white shadow-sm">
-                    <check.icon className="h-5 w-5 text-gray-700" />
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        {getStatusIcon(check.status)}
-                        <h3 className="font-medium">{check.name}</h3>
-                      </div>
-                      <Badge variant={check.status === 'pass' ? 'success' : check.status === 'warning' ? 'warning' : 'destructive'}>
-                        {check.status}
-                      </Badge>
+            {checks.map((check) => {
+              const IconComponent = checkIcons[check.id] || FileWarning
+              return (
+                <div
+                  key={check.id}
+                  className={cn(
+                    'rounded-lg border p-4 transition-all',
+                    getStatusColor(check.status)
+                  )}
+                >
+                  <div className="flex items-start gap-4">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white shadow-sm">
+                      <IconComponent className="h-5 w-5 text-gray-700" />
                     </div>
-                    <p className="mt-1 text-sm text-gray-600">{check.description}</p>
-                    <p className="mt-2 text-sm">{check.details}</p>
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          {getStatusIcon(check.status)}
+                          <h3 className="font-medium">{check.name}</h3>
+                        </div>
+                        <Badge variant={check.status === 'pass' ? 'success' : check.status === 'warning' ? 'warning' : 'destructive'}>
+                          {check.status}
+                        </Badge>
+                      </div>
+                      <p className="mt-1 text-sm text-gray-600">{check.description}</p>
+                      <p className="mt-2 text-sm">{check.details}</p>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </CardContent>
       </Card>

@@ -92,13 +92,13 @@ export function LearningRecommendations({ missingSkills, learningPlan }: Learnin
               </div>
               <div className="rounded-lg bg-white px-4 py-2 border border-indigo-100">
                 <p className="text-[10px] text-gray-500">Phases</p>
-                <p className="text-lg font-bold text-indigo-700">{learningPlan.phases.length}</p>
+                <p className="text-lg font-bold text-indigo-700">{learningPlan.phases?.length ?? 0}</p>
               </div>
             </div>
 
             {/* Phase Timeline */}
             <div className="space-y-2">
-              {learningPlan.phases.map((phase) => (
+              {(learningPlan.phases ?? []).map((phase) => (
                 <button
                   key={phase.phase}
                   onClick={() => setActivePhase(activePhase === phase.phase ? null : phase.phase)}
@@ -121,13 +121,13 @@ export function LearningRecommendations({ missingSkills, learningPlan }: Learnin
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="text-[10px]">{phase.skills.length} skills</Badge>
+                      <Badge variant="outline" className="text-[10px]">{phase.skills?.length ?? 0} skills</Badge>
                       {activePhase === phase.phase ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                     </div>
                   </div>
                   {activePhase === phase.phase && (
                     <div className="mt-3 flex flex-wrap gap-1.5 border-t pt-3">
-                      {phase.skills.map((skill) => (
+                      {(phase.skills ?? []).map((skill) => (
                         <Badge key={skill} className="bg-indigo-100 text-indigo-700 text-[10px]">{skill}</Badge>
                       ))}
                     </div>

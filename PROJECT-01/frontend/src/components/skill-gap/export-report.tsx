@@ -16,17 +16,17 @@ export function ExportReport({ analysis }: ExportReportProps) {
       'Skill,Category,Status,Importance,Priority Score,Gap Severity,Estimated Time,Career Impact',
     ]
 
-    analysis.matched_skills.forEach((s) => {
+    ;(analysis.matched_skills ?? []).forEach((s) => {
       rows.push(`"${s.name}","${s.category}","Matched (${s.gap_assessment})","-","-","-","-","-"`)
     })
 
-    analysis.missing_skills.forEach((s) => {
+    ;(analysis.missing_skills ?? []).forEach((s) => {
       rows.push(
         `"${s.name}","${s.category}","Missing","${s.importance}",${s.priority_score},"${s.gap_severity}","${s.estimated_learning_time}","${s.career_impact}"`
       )
     })
 
-    analysis.nice_to_have_skills.forEach((s) => {
+    ;(analysis.nice_to_have_skills ?? []).forEach((s) => {
       rows.push(`"${s.name}","${s.category}","Nice to Have","-",${s.priority_score},"-","${s.estimated_learning_time}","-"`)
     })
 
@@ -35,7 +35,7 @@ export function ExportReport({ analysis }: ExportReportProps) {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `skill-gap-analysis-${analysis.target_role.replace(/\s+/g, '-').toLowerCase()}-${new Date().toISOString().split('T')[0]}.csv`
+    link.download = `skill-gap-analysis-${(analysis.target_role || 'analysis').replace(/\s+/g, '-').toLowerCase()}-${new Date().toISOString().split('T')[0]}.csv`
     link.click()
     URL.revokeObjectURL(url)
   }
@@ -59,7 +59,7 @@ export function ExportReport({ analysis }: ExportReportProps) {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `skill-gap-report-${analysis.target_role.replace(/\s+/g, '-').toLowerCase()}-${new Date().toISOString().split('T')[0]}.json`
+    link.download = `skill-gap-report-${(analysis.target_role || 'analysis').replace(/\s+/g, '-').toLowerCase()}-${new Date().toISOString().split('T')[0]}.json`
     link.click()
     URL.revokeObjectURL(url)
   }

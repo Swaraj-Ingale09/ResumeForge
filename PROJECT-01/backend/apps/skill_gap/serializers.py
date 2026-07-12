@@ -53,7 +53,7 @@ class ExtractSkillsRequestSerializer(serializers.Serializer):
 
 
 class AnalyzeGapRequestSerializer(serializers.Serializer):
-    target_role = serializers.CharField(max_length=200)
+    target_role = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
     job_description = serializers.CharField(required=False, allow_blank=True, default="")
     current_skills = serializers.ListField(
         child=serializers.DictField(), required=False, default=list

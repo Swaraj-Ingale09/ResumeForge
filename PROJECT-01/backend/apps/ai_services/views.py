@@ -3,13 +3,16 @@ DRF ViewSets for AI services API.
 """
 
 from rest_framework import viewsets, permissions, status
-from rest_framework.decorators import action
+from rest_framework.decorators import api_view, permission_classes, throttle_classes, action
 from rest_framework.response import Response
 from django.db.models import Count, Sum, Avg, Q
 from django.utils import timezone
 from datetime import timedelta
 
 from apps.ai_services.models import PromptTemplate, AIUsageLog, AIUsageSummary
+from apps.ai_services.services import AIService
+from apps.ai_services.usage_limit import check_usage_limit, AIUsageLimitExceeded
+from apps.common.throttles import SkillGapThrottle
 from apps.ai_services.serializers import (
     PromptTemplateSerializer,
     PromptTemplateListSerializer,
@@ -142,3 +145,75 @@ class AIUsageSummaryViewSet(viewsets.ReadOnlyModelViewSet):
         serializer = AIUsageStatsSerializer(data=data)
         serializer.is_valid()
         return Response(serializer.validated_data)
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SkillGapThrottle])
+def generate_summary(request):
+    """AI-powered resume summary generation."""
+    personal_info = request.data.get("personal_info", {})
+    experience = request.data.get("experience", [])
+    skills = request.data.get("skills", [])
+    hints = request.data.get("hints", "")
+
+    try:
+        check_usage_limit(request.user)
+    except AIUsageLimitExceeded as e:
+        return Response({"error": str(e)}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
+    ai = AIService()
+    result = ai.generate_summary(
+        personal_info=personal_info,
+        experience=experience,
+        skills=skills,
+        hints=hints,
+    )
+
+    if "error" in result:
+        return Response(result, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+    return Response(result, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SkillGapThrottle])
+def generate_resume_content(request):
+    """AI-powered full resume content generation."""
+    name = request.data.get("name", "")
+    target_role = request.data.get("target_role", "")
+    industry = request.data.get("industry", "")
+    years_experience = request.data.get("years_experience", "")
+    skills = request.data.get("skills", [])
+    experience_text = request.data.get("experience_text", "")
+    education_text = request.data.get("education_text", "")
+    about_me = request.data.get("about_me", "")
+
+    if not name or not target_role:
+        return Response(
+            {"error": "Name and target role are required"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        check_usage_limit(request.user)
+    except AIUsageLimitExceeded as e:
+        return Response({"error": str(e)}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
+    ai = AIService()
+    result = ai.generate_resume_content(
+        name=name,
+        target_role=target_role,
+        industry=industry,
+        years_experience=years_experience,
+        skills=skills,
+        experience_text=experience_text,
+        education_text=education_text,
+        about_me=about_me,
+    )
+
+    if "error" in result:
+        return Response(result, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+    return Response(result, status=status.HTTP_200_OK)

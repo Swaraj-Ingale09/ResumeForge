@@ -6,7 +6,10 @@ import { motion } from 'framer-motion'
 import { useAuthStore } from '@/stores/auth-store'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
-import { FileText, ArrowRight, Loader2, Plus, Sparkles, BarChart3, Briefcase, Clock } from 'lucide-react'
+import {
+  FileText, ArrowRight, Loader2, Plus, Sparkles, BarChart3,
+  Briefcase, Clock, CheckCircle2, Circle, Rocket, Target, TrendingUp
+} from 'lucide-react'
 import type { Resume } from '@/types'
 import { FadeIn, StaggerContainer, StaggerItem, CountUpOdometer } from '@/components/ui/animated'
 
@@ -15,6 +18,25 @@ const quickActions = [
   { title: 'Analyze Resume', description: 'Get AI feedback on your existing resume', href: '/resume/analyze', color: 'from-block-lilac to-accent-magenta', icon: Sparkles },
   { title: 'Track Applications', description: 'Organize your job search in one place', href: '/jobs', color: 'from-block-mint to-block-lime', icon: Briefcase },
 ]
+
+const onboardingSteps = [
+  { label: 'Create your first resume', href: '/resume/builder', key: 'resume' },
+  { label: 'Analyze your resume with AI', href: '/resume/analyze', key: 'analysis' },
+  { label: 'Track a job application', href: '/jobs', key: 'job' },
+  { label: 'Build your portfolio', href: '/portfolio', key: 'portfolio' },
+]
+
+function formatTimeAgo(date: Date): string {
+  const seconds = Math.floor((Date.now() - date.getTime()) / 1000)
+  if (seconds < 60) return 'Just now'
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${minutes}m ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}h ago`
+  const days = Math.floor(hours / 24)
+  if (days < 7) return `${days}d ago`
+  return new Date(date).toLocaleDateString()
+}
 
 function ProgressRing({ progress, size = 40 }: { progress: number; size?: number }) {
   const radius = (size - 4) / 2
@@ -43,9 +65,13 @@ export default function DashboardPage() {
   const [recentResumes, setRecentResumes] = React.useState<Resume[]>([])
   const [jobsApplied, setJobsApplied] = React.useState(0)
   const [avgScore, setAvgScore] = React.useState<number | null>(null)
+  const [lastActive, setLastActive] = React.useState<Date | null>(null)
+  const [completedSteps, setCompletedSteps] = React.useState<Set<string>>(new Set())
 
   React.useEffect(() => {
     async function loadData() {
+      let resumeList: Resume[] = []
+
       try {
         const resumeData = await api.get<{ results: Record<string, unknown>[]; count: number }>('/resumes/')
         const parsed = resumeData.results.map((r) => {
@@ -67,8 +93,16 @@ export default function DashboardPage() {
           }
         }) as unknown as Resume[]
         setResumesCount(resumeData.count || parsed.length)
+        resumeList = parsed
         const sorted = [...parsed].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
         setRecentResumes(sorted.slice(0, 5))
+
+        if (sorted.length > 0) {
+          setLastActive(new Date(sorted[0].updated_at))
+          const steps = new Set<string>()
+          steps.add('resume')
+          setCompletedSteps(steps)
+        }
       } catch {
         setResumesCount(0)
         setRecentResumes([])
@@ -77,8 +111,32 @@ export default function DashboardPage() {
       try {
         const stats = await api.get<{ total: number; applied_count: number }>('/jobs/stats/')
         setJobsApplied(stats.applied_count || 0)
+        if (stats.applied_count > 0) {
+          setCompletedSteps(prev => new Set([...prev, 'job']))
+        }
       } catch {
         setJobsApplied(0)
+      }
+
+      // Try to fetch analysis scores
+      try {
+        const analyses = await api.get<{ results: Array<{ overall_score?: number }>; count: number }>('/analysis/analyses/')
+        if (analyses.results && analyses.results.length > 0) {
+          const scores = analyses.results
+            .map(a => a.overall_score)
+            .filter((s): s is number => typeof s === 'number' && s > 0)
+          if (scores.length > 0) {
+            const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
+            setAvgScore(avg)
+            setCompletedSteps(prev => new Set([...prev, 'analysis']))
+          }
+        }
+      } catch {
+        // Analysis endpoint may not exist yet
+      }
+
+      if (!lastActive) {
+        setLastActive(new Date())
       }
 
       setIsLoading(false)
@@ -93,6 +151,8 @@ export default function DashboardPage() {
       </div>
     )
   }
+
+  const hasResumes = resumesCount > 0
 
   return (
     <div className="space-y-8">
@@ -127,10 +187,15 @@ export default function DashboardPage() {
             <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-gradient-to-br from-block-lilac/15 to-accent-magenta/15 blur-2xl" />
             <div className="relative">
               <div className="mb-3 flex items-center justify-between">
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Score</p>
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Avg Score</p>
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-block-lilac/10"><BarChart3 className="h-4 w-4 text-block-lilac" /></div>
               </div>
-              <p className="text-3xl font-bold tracking-tight font-[family-name:var(--font-display)]">{avgScore !== null ? `${avgScore}` : '--'}</p>
+              <p className="text-3xl font-bold tracking-tight font-[family-name:var(--font-display)]">
+                {avgScore !== null ? <CountUpOdometer end={avgScore} duration={1.5} /> : '--'}
+              </p>
+              {avgScore === null && (
+                <p className="mt-1 text-xs text-muted-foreground">No analyses yet</p>
+              )}
             </div>
           </motion.div>
         </StaggerItem>
@@ -158,11 +223,48 @@ export default function DashboardPage() {
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Last Active</p>
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-block-pink/10"><Clock className="h-4 w-4 text-block-pink" /></div>
               </div>
-              <p className="text-sm font-medium">Just now</p>
+              <p className="text-sm font-medium">{lastActive ? formatTimeAgo(lastActive) : 'Just now'}</p>
             </div>
           </motion.div>
         </StaggerItem>
       </StaggerContainer>
+
+      {/* Onboarding Checklist — only show when user is new */}
+      {!hasResumes && (
+        <FadeIn delay={0.15}>
+          <div className="rounded-2xl border border-border/40 bg-card/50 p-6">
+            <div className="mb-4 flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-magenta/10">
+                <Rocket className="h-5 w-5 text-accent-magenta" />
+              </div>
+              <div>
+                <h3 className="font-semibold font-[family-name:var(--font-display)]">Get Started</h3>
+                <p className="text-xs text-muted-foreground">Complete these steps to make the most of ResumeForge</p>
+              </div>
+            </div>
+            <div className="space-y-2">
+              {onboardingSteps.map((step) => {
+                const done = completedSteps.has(step.key)
+                return (
+                  <Link key={step.key} href={step.href}>
+                    <div className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-muted/40">
+                      {done ? (
+                        <CheckCircle2 className="h-5 w-5 text-emerald-500 shrink-0" />
+                      ) : (
+                        <Circle className="h-5 w-5 text-muted-foreground/40 shrink-0" />
+                      )}
+                      <span className={`text-sm ${done ? 'text-muted-foreground line-through' : 'font-medium'}`}>
+                        {step.label}
+                      </span>
+                      {!done && <ArrowRight className="ml-auto h-3.5 w-3.5 text-muted-foreground/40" />}
+                    </div>
+                  </Link>
+                )
+              })}
+            </div>
+          </div>
+        </FadeIn>
+      )}
 
       <FadeIn delay={0.2}>
         <div>
@@ -224,6 +326,31 @@ export default function DashboardPage() {
           </div>
         </FadeIn>
       )}
+
+      {/* Trending skills section */}
+      <FadeIn delay={0.35}>
+        <div className="rounded-2xl border border-border/40 bg-card/50 p-6">
+          <div className="mb-4 flex items-center gap-2">
+            <TrendingUp className="h-5 w-5 text-accent-magenta" />
+            <h2 className="font-semibold font-[family-name:var(--font-display)]">Explore Tools</h2>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { label: 'Skill Gap Analysis', href: '/skill-gap', icon: Target },
+              { label: 'Interview Practice', href: '/interview', icon: Sparkles },
+              { label: 'Cover Letter', href: '/resume/cover-letter', icon: FileText },
+              { label: 'ATS Simulator', href: '/ats-simulator', icon: BarChart3 },
+            ].map((tool) => (
+              <Link key={tool.href} href={tool.href}>
+                <div className="flex items-center gap-3 rounded-xl border border-border/30 px-4 py-3 transition-all hover:border-border/60 hover:bg-muted/20">
+                  <tool.icon className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm font-medium">{tool.label}</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </FadeIn>
     </div>
   )
 }

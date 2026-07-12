@@ -124,12 +124,9 @@ export const useSkillGapStore = create<SkillGapState>((set, get) => ({
 
   analyzeGap: async () => {
     const { targetRole, jobDescription, currentSkills } = get()
-    if (!targetRole) {
-      set({ error: 'Please select a target role' })
-      return null
-    }
-    if (currentSkills.length === 0) {
-      set({ error: 'Please add at least one skill' })
+    const hasInput = targetRole || jobDescription || currentSkills.length > 0
+    if (!hasInput) {
+      set({ error: 'Please provide a target role, job description, or current skills' })
       return null
     }
 

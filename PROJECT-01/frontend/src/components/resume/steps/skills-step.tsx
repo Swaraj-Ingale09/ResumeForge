@@ -88,21 +88,27 @@ export function SkillsStep() {
   const handleAISuggest = async () => {
     setIsSuggesting(true)
     try {
-      const data = await api.post<{ skills: string[] }>('/resume/ai/suggest-skills', {
-        experience: currentResume.experience,
-        current_skills: currentResume.skills.map((s) => s.name),
+      const content = currentResume.experience
+        .map((e) => `${e.position} at ${e.company}: ${e.highlights.join('. ')}`)
+        .join('\n')
+      const data = await api.post<{ skills: Array<{ name: string; category: string }> }>('/skill-gap/extract-skills/', {
+        source_type: 'resume',
+        content: content || currentResume.summary || 'General software engineer',
         target_role: currentResume.personal_info.professional_title || '',
       })
-      data.skills.forEach((skill) => {
-        if (!currentResume.skills.some((s) => s.name.toLowerCase() === skill.toLowerCase())) {
+      const skills = Array.isArray(data.skills) ? data.skills : []
+      skills.forEach((skill) => {
+        const name = typeof skill === 'string' ? skill : skill.name
+        const category = typeof skill === 'string' ? 'Other' : skill.category || 'Other'
+        if (!currentResume.skills.some((s) => s.name.toLowerCase() === name.toLowerCase())) {
           addSkill({
-            name: skill,
-            category: 'Other',
+            name,
+            category,
             proficiency: 'intermediate',
           })
         }
       })
-      addToast({ title: `Added ${data.skills.length} suggested skills`, variant: 'success' })
+      addToast({ title: `Added ${skills.length} suggested skills`, variant: 'success' })
     } catch {
       addToast({ title: 'Failed to suggest skills', variant: 'error' })
     } finally {

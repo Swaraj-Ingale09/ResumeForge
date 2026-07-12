@@ -7,6 +7,7 @@ import {
   type AIWriterInput,
   type AIWriterResult,
 } from '@/lib/ai-writer'
+import { api } from '@/lib/api'
 import { getAllRoles } from '@/lib/role-suggestions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -65,15 +66,80 @@ export function AIWriterDialog() {
   const update = (patch: Partial<AIWriterInput>) =>
     setInput((prev) => ({ ...prev, ...patch }))
 
-  const handleGenerate = () => {
+  const handleGenerate = async () => {
     setIsGenerating(true)
-    setTimeout(() => {
+    try {
+      // Try real AI backend first
+      const backendResult = await api.post<{
+        summary: string
+        experience: Array<{
+          position: string
+          company: string
+          location: string
+          start_date: string
+          end_date: string | null
+          is_current: boolean
+          description: string
+          highlights: string[]
+        }>
+        education: Array<{
+          institution: string
+          degree: string
+          field_of_study: string
+          start_date: string
+          end_date: string
+          gpa: string
+        }>
+        skills: Array<{ name: string; category: string; proficiency: string }>
+        projects: Array<{
+          name: string
+          description: string
+          url: string
+          github_url: string
+          technologies: string[]
+          highlights: string[]
+        }>
+      }>('/ai/generate-resume-content/', {
+        name: input.name || 'Professional',
+        target_role: input.role || 'Software Engineer',
+        industry: input.industry || '',
+        years_experience: input.yearsExperience || '',
+        skills: input.skills || [],
+        experience_text: input.companyHistory || '',
+        education_text: input.education || '',
+        about_me: input.aboutMe || '',
+      })
+
+      // Transform backend result into AIWriterResult format
+      const generated: AIWriterResult = {
+        resume: {
+          personal_info: {
+            first_name: input.name?.split(' ')[0] || '',
+            last_name: input.name?.split(' ').slice(1).join(' ') || '',
+            email: input.email || '',
+            professional_title: input.role || '',
+          },
+          summary: backendResult.summary || '',
+          experience: backendResult.experience || [],
+          education: backendResult.education || [],
+          skills: backendResult.skills || [],
+          projects: backendResult.projects || [],
+        },
+        confidence: 85,
+      }
+
+      setResult(generated)
+      setSelectedSummaryIdx(0)
+      setStep(4)
+    } catch {
+      // Fallback to client-side generation if backend fails
       const generated = generateResumeFromInput(input)
       setResult(generated)
       setSelectedSummaryIdx(0)
-      setIsGenerating(false)
       setStep(4)
-    }, 800)
+    } finally {
+      setIsGenerating(false)
+    }
   }
 
   const handleApplyToResume = () => {
