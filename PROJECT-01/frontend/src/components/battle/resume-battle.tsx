@@ -20,6 +20,8 @@ import {
   XCircle,
   TrendingUp,
 } from 'lucide-react'
+import { api } from '@/lib/api'
+import { parseFile } from '@/lib/file-parser'
 
 interface BattleResult {
   winner: 'A' | 'B' | 'tie'
@@ -87,8 +89,10 @@ export function ResumeBattle({
   const [fileB, setFileB] = React.useState<File | null>(null)
   const [showResults, setShowResults] = React.useState(false)
   const [activeTab, setActiveTab] = React.useState('upload')
+  const [battleData, setBattleData] = React.useState<BattleResult | null>(null)
+  const [isLoading, setIsLoading] = React.useState(false)
 
-  const data = result || defaultResult
+  const data = battleData || result || defaultResult
 
   const handleFileChange = (side: 'A' | 'B', e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0]
@@ -99,10 +103,26 @@ export function ResumeBattle({
     }
   }
 
-  const handleBattle = () => {
-    onBattle?.()
-    setShowResults(true)
-    setActiveTab('results')
+  const handleBattle = async () => {
+    if (!fileA || !fileB) return
+    setIsLoading(true)
+    try {
+      const [parsedA, parsedB] = await Promise.all([parseFile(fileA), parseFile(fileB)])
+      const data = await api.post<BattleResult>('/ai/battle-resumes/', {
+        resume_a_text: parsedA.text,
+        resume_b_text: parsedB.text,
+      })
+      setBattleData(data)
+      setShowResults(true)
+      setActiveTab('results')
+      onBattle?.()
+    } catch {
+      setShowResults(true)
+      setActiveTab('results')
+      onBattle?.()
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   const getWinnerBadge = (winner: 'A' | 'B' | 'tie') => {
@@ -187,10 +207,10 @@ export function ResumeBattle({
               <div className="flex justify-center">
                 <Button
                   onClick={handleBattle}
-                  disabled={!fileA || !fileB || isBattling}
+                  disabled={!fileA || !fileB || isLoading}
                   size="lg"
                 >
-                  {isBattling ? (
+                  {isLoading ? (
                     <>
                       <Swords className="mr-2 h-5 w-5 animate-pulse" />
                       Battling...

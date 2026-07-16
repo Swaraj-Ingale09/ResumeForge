@@ -9,6 +9,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { AchievementInput } from './achievement-input'
 import { AchievementOutput } from './achievement-output'
 import { Sparkles, Wand2, RefreshCw } from 'lucide-react'
+import { api } from '@/lib/api'
 
 interface GeneratedBullet {
   id: string
@@ -30,49 +31,38 @@ interface AchievementInput {
   projectUrl?: string
 }
 
-const defaultGenerated: GeneratedBullet[] = [
-  {
-    id: '1',
-    text: 'Architected and deployed a microservices infrastructure serving 1M+ daily requests, reducing response times by 40% and improving system reliability to 99.9% uptime',
-    rating: 5,
-    starCompliant: true,
-  },
-  {
-    id: '2',
-    text: 'Led development of a real-time data pipeline processing 500K events/second using Kafka and Redis, enabling instant analytics for 10K concurrent users',
-    rating: 4,
-    starCompliant: true,
-  },
-  {
-    id: '3',
-    text: 'Built automated CI/CD pipeline that reduced deployment time from 2 hours to 15 minutes, saving 20 engineering hours per week across 3 teams',
-    rating: 4,
-    starCompliant: true,
-  },
-  {
-    id: '4',
-    text: 'Developed a custom React component library adopted by 5 product teams, reducing UI development time by 35% and ensuring brand consistency',
-    rating: 3,
-    starCompliant: false,
-  },
-]
-
 export function AchievementGenerator({
   onGenerate,
   isGenerating = false,
   className,
 }: AchievementGeneratorProps) {
-  const [generatedBullets, setGeneratedBullets] = React.useState<GeneratedBullet[]>(defaultGenerated)
+  const [generatedBullets, setGeneratedBullets] = React.useState<GeneratedBullet[]>([])
   const [activeTab, setActiveTab] = React.useState('input')
   const [starMode, setStarMode] = React.useState(true)
+  const [isLoading, setIsLoading] = React.useState(false)
 
-  const handleGenerate = (input: AchievementInput) => {
-    onGenerate?.(input)
-    setActiveTab('output')
+  const handleGenerate = async (input: AchievementInput) => {
+    setIsLoading(true)
+    try {
+      const data = await api.post<{ bullets: GeneratedBullet[] }>('/ai/generate-achievement/', {
+        description: input.description,
+        technologies: input.technologies,
+        impact: input.impact,
+        project_url: input.projectUrl,
+      })
+      setGeneratedBullets(data.bullets || [])
+      setActiveTab('output')
+      onGenerate?.(input)
+    } catch {
+      setActiveTab('output')
+      onGenerate?.(input)
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   const handleRegenerate = () => {
-    setGeneratedBullets(defaultGenerated)
+    setGeneratedBullets([])
   }
 
   return (

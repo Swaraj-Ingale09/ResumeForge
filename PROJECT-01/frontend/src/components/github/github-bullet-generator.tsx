@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select'
 import { Sparkles, Plus, Pencil, Trash2, Check, RotateCw, Copy } from 'lucide-react'
 import { useUIStore } from '@/stores/ui-store'
+import { api } from '@/lib/api'
 
 interface BulletPoint {
   id: string
@@ -20,23 +21,9 @@ interface GitHubBulletGeneratorProps {
   onAddToResume?: (bullets: string[]) => void
 }
 
-const mockBullets: Record<string, BulletPoint[]> = {
-  resumeforge: [
-    { id: '1', text: 'Architected and developed a full-stack resume builder using Next.js 14, TypeScript, and Supabase, serving 500+ active users', isSelected: false },
-    { id: '2', text: 'Implemented AI-powered resume analysis engine that provides real-time ATS compatibility scoring and keyword optimization suggestions', isSelected: false },
-    { id: '3', text: 'Designed and built a drag-and-drop resume editor with live preview, supporting multiple templates and custom themes', isSelected: false },
-    { id: '4', text: 'Integrated GitHub OAuth to automatically extract project data and generate professional bullet points from repository contributions', isSelected: false },
-  ],
-  'taskflow-api': [
-    { id: '5', text: 'Built a high-performance RESTful API using FastAPI and Python, handling 10K+ requests per second with sub-100ms latency', isSelected: false },
-    { id: '6', text: 'Implemented JWT-based authentication system with role-based access control, supporting OAuth2 social login providers', isSelected: false },
-    { id: '7', text: 'Designed PostgreSQL database schema with optimized queries, reducing average response time by 40%', isSelected: false },
-  ],
-}
-
 export function GitHubBulletGenerator({ selectedRepo = 'resumeforge', onAddToResume }: GitHubBulletGeneratorProps) {
   const [repo, setRepo] = React.useState(selectedRepo)
-  const [bullets, setBullets] = React.useState<BulletPoint[]>(mockBullets[selectedRepo] || [])
+  const [bullets, setBullets] = React.useState<BulletPoint[]>([])
   const [isGenerating, setIsGenerating] = React.useState(false)
   const [customPrompt, setCustomPrompt] = React.useState('')
   const [editingId, setEditingId] = React.useState<string | null>(null)
@@ -45,20 +32,30 @@ export function GitHubBulletGenerator({ selectedRepo = 'resumeforge', onAddToRes
 
   React.useEffect(() => {
     setRepo(selectedRepo)
-    setBullets(mockBullets[selectedRepo] || [])
+    setBullets([])
   }, [selectedRepo])
 
   const handleGenerate = async () => {
     setIsGenerating(true)
-    await new Promise((resolve) => setTimeout(resolve, 2000))
-    const newBullets: BulletPoint[] = [
-      { id: `gen-${Date.now()}-1`, text: 'Developed and deployed scalable microservices architecture using Docker and Kubernetes, achieving 99.9% uptime', isSelected: false },
-      { id: `gen-${Date.now()}-2`, text: 'Led implementation of CI/CD pipelines with GitHub Actions, reducing deployment time from 30 minutes to 5 minutes', isSelected: false },
-      { id: `gen-${Date.now()}-3`, text: 'Optimized application performance through code splitting and lazy loading, improving initial load time by 60%', isSelected: false },
-    ]
-    setBullets((prev) => [...prev, ...newBullets])
-    setIsGenerating(false)
-    addToast({ title: 'New bullet points generated', variant: 'success' })
+    try {
+      const data = await api.post<{ bullets: Array<{ text: string }> }>('/ai/generate-github-bullets/', {
+        repo_name: repo,
+        repo_description: '',
+        language: '',
+        custom_prompt: customPrompt,
+      })
+      const newBullets: BulletPoint[] = (data.bullets || []).map((b, i) => ({
+        id: `gen-${Date.now()}-${i}`,
+        text: b.text,
+        isSelected: false,
+      }))
+      setBullets((prev) => [...prev, ...newBullets])
+      addToast({ title: 'New bullet points generated', variant: 'success' })
+    } catch {
+      addToast({ title: 'Failed to generate bullets', variant: 'error' })
+    } finally {
+      setIsGenerating(false)
+    }
   }
 
   const toggleBullet = (id: string) => {
@@ -112,14 +109,12 @@ export function GitHubBulletGenerator({ selectedRepo = 'resumeforge', onAddToRes
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex gap-2">
-          <Select value={repo} onValueChange={(v) => { setRepo(v); setBullets(mockBullets[v] || []) }}>
+          <Select value={repo} onValueChange={(v) => { setRepo(v); setBullets([]) }}>
             <SelectTrigger className="flex-1">
               <SelectValue placeholder="Select a repository" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="resumeforge">resumeforge</SelectItem>
-              <SelectItem value="taskflow-api">taskflow-api</SelectItem>
-              <SelectItem value="portfolio-site">portfolio-site</SelectItem>
+              <SelectItem value={repo}>{repo}</SelectItem>
             </SelectContent>
           </Select>
           <Button onClick={handleGenerate} disabled={isGenerating} className="gap-2">

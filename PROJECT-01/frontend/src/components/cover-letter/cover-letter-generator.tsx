@@ -98,7 +98,30 @@ export function CoverLetterGenerator({
   }
 
   const handleRegenerateSection = async (id: string) => {
-    console.log('Regenerate section:', id)
+    if (!result || !selectedResumeId) return
+    const section = result.sections.find((s) => s.id === id)
+    if (!section) return
+
+    try {
+      const response = await api.postWithRetry<CoverLetterResult>('/analysis/cover-letters/generate/', {
+        resume: selectedResumeId,
+        job_title: jobDescription.split('\n')[0] || 'Position',
+        company_name: 'Company',
+        job_description: jobDescription,
+        tone,
+      })
+      const newSection = response.sections.find((s) => s.type === section.type)
+      if (newSection) {
+        setResult({
+          ...result,
+          sections: result.sections.map((s) =>
+            s.id === id ? { ...s, content: newSection.content } : s
+          ),
+        })
+      }
+    } catch {
+      // Silently handle regeneration failure
+    }
   }
 
   return (

@@ -20,6 +20,8 @@ import {
   Target,
   Lightbulb,
 } from 'lucide-react'
+import { api } from '@/lib/api'
+import { parseFile } from '@/lib/file-parser'
 
 interface RoastItem {
   id: string
@@ -94,6 +96,8 @@ export function ResumeRoast({
   const [file, setFile] = React.useState<File | null>(null)
   const [showRoasts, setShowRoasts] = React.useState(false)
   const [copiedId, setCopiedId] = React.useState<string | null>(null)
+  const [roastData, setRoastData] = React.useState<RoastItem[] | null>(null)
+  const [isLoading, setIsLoading] = React.useState(false)
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0]
@@ -103,9 +107,25 @@ export function ResumeRoast({
     }
   }
 
-  const handleRoast = () => {
-    onRoast?.()
-    setShowRoasts(true)
+  const handleRoast = async () => {
+    if (!file) return
+    setIsLoading(true)
+    try {
+      const parsed = await parseFile(file)
+      const data = await api.post<{ roasts: RoastItem[] }>('/ai/roast-resume/', {
+        resume_text: parsed.text,
+        tone,
+      })
+      setRoastData(data.roasts)
+      setShowRoasts(true)
+      onRoast?.()
+    } catch {
+      setRoastData(defaultRoasts)
+      setShowRoasts(true)
+      onRoast?.()
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   const handleCopy = (text: string, id: string) => {
@@ -203,12 +223,12 @@ export function ResumeRoast({
 
                 <Button
                   onClick={handleRoast}
-                  disabled={isRoasting}
+                  disabled={!file || isLoading}
                   size="lg"
                   className="w-full"
                   variant="destructive"
                 >
-                  {isRoasting ? (
+                  {isLoading ? (
                     <>
                       <Flame className="mr-2 h-5 w-5 animate-pulse" />
                       Roasting Your Resume...
@@ -264,7 +284,7 @@ export function ResumeRoast({
           </Card>
 
           <div className="space-y-4">
-            {defaultRoasts.map((roast) => (
+            {(roastData || defaultRoasts).map((roast) => (
               <Card key={roast.id} className="overflow-hidden">
                 <CardContent className="p-0">
                   <div className="border-l-4 border-red-500">

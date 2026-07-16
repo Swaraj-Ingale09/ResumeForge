@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { v4 as uuidv4 } from 'uuid'
+import { api } from '@/lib/api'
 import type { Resume } from '@/types'
 
 export interface ResumeVersion {
@@ -18,10 +19,11 @@ export interface ResumeVersion {
 export interface ResumeManagerState {
   versions: ResumeVersion[]
   activeVersionId: string | null
+  isLoading: boolean
 
-  createVersion: (name: string, baseResume?: Resume) => string
-  duplicateVersion: (id: string, newName: string) => string
-  deleteVersion: (id: string) => void
+  createVersion: (name: string, baseResume?: Resume) => Promise<string>
+  duplicateVersion: (id: string, newName: string) => Promise<string>
+  deleteVersion: (id: string) => Promise<void>
   renameVersion: (id: string, name: string) => void
   setActiveVersion: (id: string) => void
   updateVersion: (id: string, updates: Partial<ResumeVersion>) => void
@@ -29,6 +31,7 @@ export interface ResumeManagerState {
   setActiveResume: (resume: Resume) => void
   addTag: (id: string, tag: string) => void
   removeTag: (id: string, tag: string) => void
+  loadVersions: (resumeId: string) => Promise<void>
 }
 
 function createDefaultResume(): Resume {
@@ -58,8 +61,52 @@ function createDefaultResume(): Resume {
 export const useResumeManagerStore = create<ResumeManagerState>()((set, get) => ({
   versions: [],
   activeVersionId: null,
+  isLoading: false,
 
-  createVersion: (name, baseResume) => {
+  loadVersions: async (resumeId: string) => {
+    set({ isLoading: true })
+    try {
+      const data = await api.get<{ results: Array<{
+        id: string
+        version_number: number
+        snapshot: Record<string, unknown>
+        change_notes: string
+        metadata: Record<string, unknown>
+        created_at: string
+      }> }>(`/resumes/${resumeId}/versions/`)
+      const versions: ResumeVersion[] = (data.results || []).map((v) => ({
+        id: v.id,
+        name: v.change_notes || `Version ${v.version_number}`,
+        resume: {
+          id: resumeId,
+          user_id: '',
+          title: (v.snapshot.title as string) || 'Untitled',
+          template: (v.snapshot.template as string) || 'modern',
+          personal_info: (v.snapshot.personal_info as Resume['personal_info']) || { first_name: '', last_name: '', email: '', phone: '', location: '' },
+          summary: (v.snapshot.summary as string) || '',
+          experience: (v.snapshot.experience as Resume['experience']) || [],
+          education: (v.snapshot.education as Resume['education']) || [],
+          skills: (v.snapshot.skills as Resume['skills']) || [],
+          projects: (v.snapshot.projects as Resume['projects']) || [],
+          certifications: (v.snapshot.certifications as Resume['certifications']) || [],
+          created_at: v.created_at,
+          updated_at: v.created_at,
+        } as Resume,
+        targetRole: v.metadata.target_role as string | undefined,
+        targetCompany: v.metadata.target_company as string | undefined,
+        jdSnippet: v.metadata.jd_snippet as string | undefined,
+        atsScore: v.metadata.ats_score as number | undefined,
+        lastModified: v.created_at,
+        createdAt: v.created_at,
+        tags: (v.metadata.tags as string[]) || [],
+      }))
+      set({ versions, isLoading: false })
+    } catch {
+      set({ isLoading: false })
+    }
+  },
+
+  createVersion: async (name, baseResume) => {
     const id = uuidv4()
     const now = new Date().toISOString()
     const version: ResumeVersion = {
@@ -74,10 +121,24 @@ export const useResumeManagerStore = create<ResumeManagerState>()((set, get) => 
       versions: [...state.versions, version],
       activeVersionId: id,
     }))
+
+    // Persist to backend if we have a resume ID
+    const resume = version.resume
+    if (resume.id && resume.user_id !== 'local') {
+      try {
+        await api.post(`/resumes/${resume.id}/create_version/`, {
+          change_notes: name,
+          snapshot: resume,
+        })
+      } catch {
+        // Version created locally even if backend fails
+      }
+    }
+
     return id
   },
 
-  duplicateVersion: (id, newName) => {
+  duplicateVersion: async (id, newName) => {
     const source = get().versions.find((v) => v.id === id)
     if (!source) return ''
     const newId = uuidv4()
@@ -98,7 +159,7 @@ export const useResumeManagerStore = create<ResumeManagerState>()((set, get) => 
     return newId
   },
 
-  deleteVersion: (id) => {
+  deleteVersion: async (id) => {
     set((state) => {
       const filtered = state.versions.filter((v) => v.id !== id)
       const needsNewActive = state.activeVersionId === id

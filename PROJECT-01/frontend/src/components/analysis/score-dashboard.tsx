@@ -56,11 +56,13 @@ export function ScoreDashboard({
 }: ScoreDashboardProps) {
   const [showBreakdown, setShowBreakdown] = React.useState<string | null>(null)
 
+  if (!scores) return null
+
   const scoreItems = [
-    { key: 'ats', label: 'ATS Score', score: scores.ats },
-    { key: 'readability', label: 'Readability', score: scores.readability },
-    { key: 'impact', label: 'Impact Score', score: scores.impact },
-    { key: 'recruiter', label: 'Recruiter Score', score: scores.recruiter },
+    { key: 'ats', label: 'ATS Score', score: scores.ats ?? 0 },
+    { key: 'readability', label: 'Readability', score: scores.readability ?? 0 },
+    { key: 'impact', label: 'Impact Score', score: scores.impact ?? 0 },
+    { key: 'recruiter', label: 'Recruiter Score', score: scores.recruiter ?? 0 },
   ]
 
   return (
@@ -70,7 +72,7 @@ export function ScoreDashboard({
         <CardContent className="p-8">
           <div className="flex flex-col items-center gap-6">
             <div className="relative">
-              <ScoreGauge score={scores.overall} label="Overall Score" size="lg" />
+              <ScoreGauge score={scores.overall ?? 0} label="Overall Score" size="lg" />
               <Badge
                 variant={getScoreVariant(scores.overall)}
                 className="absolute -top-1 -right-1"

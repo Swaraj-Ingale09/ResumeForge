@@ -217,3 +217,257 @@ def generate_resume_content(request):
         return Response(result, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
     return Response(result, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SkillGapThrottle])
+def roast_resume(request):
+    """AI-powered resume roast with brutal/savage/funny tone."""
+    resume_text = request.data.get("resume_text", "")
+    tone = request.data.get("tone", "brutal")
+
+    if not resume_text:
+        return Response(
+            {"error": "Resume text is required"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        check_usage_limit(request.user)
+    except AIUsageLimitExceeded as e:
+        return Response({"error": str(e)}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
+    ai = AIService()
+    prompt = f"""You are a brutally honest resume reviewer. Roast this resume with {tone} humor.
+Be specific about what's wrong and provide actionable fixes.
+
+Resume:
+{resume_text}
+
+Return JSON with this structure:
+{{
+  "roasts": [
+    {{
+      "category": "Summary|Experience|Skills|Education|Projects|Formatting",
+      "severity": "brutal|savage|mild",
+      "text": "The roast text",
+      "suggestion": "How to fix it"
+    }}
+  ],
+  "overall_score": 0-100,
+  "summary": "One line overall verdict"
+}}"""
+
+    result = ai._generate_json_safe(prompt)
+    if "error" in result:
+        return Response(result, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+    return Response(result, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SkillGapThrottle])
+def battle_resumes(request):
+    """AI-powered resume comparison/battle."""
+    resume_a_text = request.data.get("resume_a_text", "")
+    resume_b_text = request.data.get("resume_b_text", "")
+
+    if not resume_a_text or not resume_b_text:
+        return Response(
+            {"error": "Both resume texts are required"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        check_usage_limit(request.user)
+    except AIUsageLimitExceeded as e:
+        return Response({"error": str(e)}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
+    ai = AIService()
+    prompt = f"""Compare these two resumes and determine which is stronger.
+
+Resume A:
+{resume_a_text}
+
+Resume B:
+{resume_b_text}
+
+Return JSON with this structure:
+{{
+  "winner": "A"|"B"|"tie",
+  "resumeA": {{
+    "score": 0-100,
+    "strengths": ["strength1", "strength2", "strength3"],
+    "weaknesses": ["weakness1", "weakness2"]
+  }},
+  "resumeB": {{
+    "score": 0-100,
+    "strengths": ["strength1", "strength2", "strength3"],
+    "weaknesses": ["weakness1", "weakness2"]
+  }},
+  "categoryResults": [
+    {{
+      "category": "Content Quality|ATS Compatibility|Keyword Optimization|Formatting|Impact & Metrics|Overall Design",
+      "winner": "A"|"B"|"tie",
+      "scoreA": 0-100,
+      "scoreB": 0-100
+    }}
+  ],
+  "explanation": "Detailed explanation of why the winner won"
+}}"""
+
+    result = ai._generate_json_safe(prompt)
+    if "error" in result:
+        return Response(result, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+    return Response(result, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SkillGapThrottle])
+def generate_roadmap(request):
+    """AI-powered career roadmap generation."""
+    current_role = request.data.get("current_role", "")
+    target_role = request.data.get("target_role", "")
+    timeline_months = request.data.get("timeline_months", 12)
+
+    if not current_role or not target_role:
+        return Response(
+            {"error": "Current role and target role are required"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        check_usage_limit(request.user)
+    except AIUsageLimitExceeded as e:
+        return Response({"error": str(e)}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
+    ai = AIService()
+    prompt = f"""Create a detailed career roadmap from "{current_role}" to "{target_role}" over {timeline_months} months.
+
+Return JSON with this structure:
+{{
+  "currentRole": "{current_role}",
+  "targetRole": "{target_role}",
+  "timeline": {timeline_months},
+  "milestones": [
+    {{
+      "month": 1,
+      "title": "Milestone title",
+      "skills": ["skill1", "skill2"],
+      "resources": [
+        {{"type": "course|video|project|book", "title": "Resource title", "url": "optional url"}}
+      ],
+      "completed": false
+    }}
+  ]
+}}
+
+Create 4-6 milestones evenly spaced across the timeline. Each milestone should have 2-4 skills and 2-3 resources."""
+
+    result = ai._generate_json_safe(prompt)
+    if "error" in result:
+        return Response(result, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+    return Response(result, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SkillGapThrottle])
+def generate_achievement(request):
+    """AI-powered achievement/bullet point generation."""
+    description = request.data.get("description", "")
+    technologies = request.data.get("technologies", [])
+    impact = request.data.get("impact", "")
+    project_url = request.data.get("project_url", "")
+
+    if not description:
+        return Response(
+            {"error": "Description is required"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        check_usage_limit(request.user)
+    except AIUsageLimitExceeded as e:
+        return Response({"error": str(e)}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
+    ai = AIService()
+    tech_str = ", ".join(technologies) if technologies else "not specified"
+    prompt = f"""Generate 4 professional resume bullet points from this achievement description.
+Technologies used: {tech_str}
+Impact: {impact or "not specified"}
+Project URL: {project_url or "not provided"}
+
+Description:
+{description}
+
+Return JSON with this structure:
+{{
+  "bullets": [
+    {{
+      "text": "Bullet point text using STAR method with quantified results",
+      "rating": 1-5,
+      "starCompliant": true/false
+    }}
+  ]
+}}
+
+Each bullet should start with a strong action verb, include specific metrics where possible, and follow the STAR format (Situation, Task, Action, Result)."""
+
+    result = ai._generate_json_safe(prompt)
+    if "error" in result:
+        return Response(result, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+    return Response(result, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SkillGapThrottle])
+def generate_github_bullets(request):
+    """AI-powered bullet point generation from GitHub repo data."""
+    repo_name = request.data.get("repo_name", "")
+    repo_description = request.data.get("repo_description", "")
+    language = request.data.get("language", "")
+    custom_prompt = request.data.get("custom_prompt", "")
+
+    if not repo_name:
+        return Response(
+            {"error": "Repository name is required"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        check_usage_limit(request.user)
+    except AIUsageLimitExceeded as e:
+        return Response({"error": str(e)}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
+    ai = AIService()
+    prompt = f"""Generate 3-4 professional resume bullet points for a GitHub repository.
+
+Repository: {repo_name}
+Description: {repo_description}
+Language: {language}
+{f"Additional context: {custom_prompt}" if custom_prompt else ""}
+
+Return JSON with this structure:
+{{
+  "bullets": [
+    {{
+      "text": "Professional bullet point describing the project contribution"
+    }}
+  ]
+}}
+
+Each bullet should quantify achievements, use strong action verbs, and highlight technical skills."""
+
+    result = ai._generate_json_safe(prompt)
+    if "error" in result:
+        return Response(result, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+    return Response(result, status=status.HTTP_200_OK)

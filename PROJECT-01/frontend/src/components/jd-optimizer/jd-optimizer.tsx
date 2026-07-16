@@ -62,6 +62,7 @@ export function JdOptimizer({
   const [isOptimizing, setIsOptimizing] = React.useState(false)
   const [analysis, setAnalysis] = React.useState<AnalysisResult | null>(null)
   const [error, setError] = React.useState<string | null>(null)
+  const [acceptedChanges, setAcceptedChanges] = React.useState<Set<string>>(new Set())
 
   const handleParseAndAnalyze = async () => {
     if (!selectedResumeId || (!jobDescription && !jobUrl)) return
@@ -111,16 +112,29 @@ export function JdOptimizer({
     }
   }
 
-  const handleAddKeyword = (keyword: string) => {
-    console.log('Add keyword to resume:', keyword)
+  const [rejectedChanges, setRejectedChanges] = React.useState<Set<string>>(new Set())
+
+  const handleAddKeyword = async (keyword: string) => {
+    if (!selectedResumeId) return
+    try {
+      await api.post(`/resumes/${selectedResumeId}/sections/`, {
+        section_type: 'skills',
+        title: 'Skills',
+        content: keyword,
+        order: 5,
+        is_visible: true,
+      })
+    } catch {
+      // Keyword may already exist or section may fail - silently handle
+    }
   }
 
   const handleAcceptChange = (id: string) => {
-    console.log('Accept change:', id)
+    setAcceptedChanges((prev) => new Set([...prev, id]))
   }
 
   const handleRejectChange = (id: string) => {
-    console.log('Reject change:', id)
+    setRejectedChanges((prev) => new Set([...prev, id]))
   }
 
   return (

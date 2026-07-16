@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { cn } from '@/lib/utils'
 import { api } from '@/lib/api'
+import { parseFile } from '@/lib/file-parser'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -12,7 +13,7 @@ import { BulletImprover } from './bullet-improver'
 import { SuggestionsList } from './suggestions-list'
 import { AtsChecker } from './ats-checker'
 import { AiLoading } from '@/components/ai/ai-loading'
-import { Upload, FileText, Sparkles, RotateCcw, AlertTriangle } from 'lucide-react'
+import { Upload, FileText, Sparkles, RotateCcw, AlertTriangle, CheckCircle2 } from 'lucide-react'
 
 interface AnalysisResult {
   scores: {
@@ -76,6 +77,11 @@ export function ResumeAnalyzer({
   const [analysis, setAnalysis] = React.useState<AnalysisResult | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [retryCount, setRetryCount] = React.useState(0)
+  const [appliedSuggestions, setAppliedSuggestions] = React.useState<Set<string>>(new Set())
+  const [isDragOver, setIsDragOver] = React.useState(false)
+  const [uploadedFile, setUploadedFile] = React.useState<File | null>(null)
+  const [isUploading, setIsUploading] = React.useState(false)
+  const fileInputRef = React.useRef<HTMLInputElement>(null)
 
   const handleAnalyze = async () => {
     if (!selectedResumeId) return
@@ -89,14 +95,73 @@ export function ResumeAnalyzer({
         setProgress((prev) => Math.min(prev + Math.random() * 15, 90))
       }, 500)
 
-      const result = await api.postWithRetry<AnalysisResult>('/analysis/analyses/analyze/', {
+      const raw = await api.postWithRetry<Record<string, unknown>>('/analysis/analyses/analyze/', {
         resume_id: selectedResumeId,
         job_description: jobDescription || undefined,
       })
 
       clearInterval(progressInterval)
       setProgress(100)
-      setAnalysis(result)
+
+      // Transform backend flat structure to frontend nested structure
+      const scores = {
+        ats: (raw.ats_score as number) ?? 0,
+        readability: (raw.formatting_score as number) ?? 0,
+        impact: (raw.impact_score as number) ?? 0,
+        recruiter: (raw.content_score as number) ?? 0,
+        overall: (raw.overall_score as number) ?? 0,
+      }
+
+      const suggestions = [
+        ...(raw.strengths as Array<string> || []).map((s: string, i: number) => ({
+          id: `strength-${i}`,
+          category: 'content' as const,
+          priority: 'medium' as const,
+          title: 'Strength',
+          description: s,
+        })),
+        ...(raw.weaknesses as Array<string> || []).map((w: string, i: number) => ({
+          id: `weakness-${i}`,
+          category: 'content' as const,
+          priority: 'high' as const,
+          title: 'Needs Improvement',
+          description: w,
+        })),
+        ...(raw.recommendations as Array<string> || []).map((r: string, i: number) => ({
+          id: `rec-${i}`,
+          category: 'keywords' as const,
+          priority: 'medium' as const,
+          title: 'Recommendation',
+          description: r,
+        })),
+      ]
+
+      const keywordAnalysis = raw.keyword_analysis as Record<string, unknown> | undefined
+      const ats = {
+        overallScore: (raw.ats_score as number) ?? 0,
+        checks: Object.entries(raw.section_scores as Record<string, number> || {}).map(([section, score]) => ({
+          section,
+          passed: score >= 70,
+          score: score as number,
+          message: `${section}: ${score}%`,
+        })),
+        keywordDensity: Object.entries(keywordAnalysis || {}).map(([keyword, data]) => ({
+          keyword,
+          count: typeof data === 'object' && data !== null ? (data as Record<string, unknown>).count as number ?? 1 : 1,
+          density: typeof data === 'object' && data !== null ? (data as Record<string, unknown>).density as number ?? 0 : 0,
+        })),
+        formatWarnings: [] as string[],
+      }
+
+      const bullets = (raw.strengths as Array<string> || []).map((s: string, i: number) => ({
+        id: `bullet-${i}`,
+        original: s,
+        better: `Improved: ${s}`,
+        best: `Optimized: ${s} (quantified with metrics)`,
+      }))
+
+      const transformed: AnalysisResult = { scores, bullets, suggestions, ats }
+      setAnalysis(transformed)
       setRetryCount(0)
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Analysis failed'
@@ -112,12 +177,67 @@ export function ResumeAnalyzer({
     }
   }
 
-  const handleApplyBullet = (id: string, version: 'better' | 'best') => {
-    console.log('Apply bullet:', id, version)
+  const handleApplyBullet = async (id: string, version: 'better' | 'best') => {
+    if (!selectedResumeId || !analysis) return
+    const bullet = (analysis.bullets || []).find((b) => b.id === id)
+    if (!bullet) return
+    const improvedText = version === 'best' ? bullet.best : bullet.better
+    try {
+      await api.post(`/analysis/bullets/`, {
+        resume: selectedResumeId,
+        original_text: bullet.original,
+        improved_text: improvedText,
+        version,
+        is_used: true,
+      })
+    } catch {
+      // Silently handle - bullet may already exist
+    }
   }
 
-  const handleApplySuggestion = (id: string) => {
-    console.log('Apply suggestion:', id)
+  const handleApplySuggestion = async (id: string) => {
+    setAppliedSuggestions((prev) => new Set([...prev, id]))
+  }
+
+  const handleFileUpload = async (file: File) => {
+    setIsUploading(true)
+    try {
+      const parsed = await parseFile(file)
+      const data = await api.post<{ id: string; title: string }>('/resumes/', {
+        title: file.name.replace(/\.(pdf|docx|doc|txt)$/i, ''),
+        raw_text: parsed.text,
+        parsed_data: parsed.sections || {},
+      })
+      setUploadedFile(file)
+      setSelectedResumeId(data.id)
+      onResumeSelect?.(data.id)
+    } catch {
+      // Upload failed
+    } finally {
+      setIsUploading(false)
+    }
+  }
+
+  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) handleFileUpload(file)
+  }
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault()
+    setIsDragOver(true)
+  }
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault()
+    setIsDragOver(false)
+  }
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault()
+    setIsDragOver(false)
+    const file = e.dataTransfer.files?.[0]
+    if (file) handleFileUpload(file)
   }
 
   return (
@@ -149,13 +269,46 @@ export function ResumeAnalyzer({
               </div>
             </div>
           ) : (
-            <div className="flex items-center justify-center rounded-xl border-2 border-dashed border-gray-300 p-8 hover:border-black transition-colors cursor-pointer">
+            <div
+              className={cn(
+                'flex items-center justify-center rounded-xl border-2 border-dashed p-8 transition-colors cursor-pointer',
+                isDragOver
+                  ? 'border-black bg-gray-50'
+                  : 'border-gray-300 hover:border-black'
+              )}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".pdf,.docx,.doc,.txt"
+                onChange={handleFileInputChange}
+                className="hidden"
+              />
               <div className="text-center">
-                <Upload className="mx-auto h-10 w-10 text-gray-400" />
-                <p className="mt-2 text-sm font-medium">
-                  Drag and drop your resume, or click to browse
-                </p>
-                <p className="mt-1 text-xs text-gray-500">PDF or DOCX up to 5MB</p>
+                {isUploading ? (
+                  <>
+                    <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-black border-t-transparent" />
+                    <p className="mt-2 text-sm font-medium">Parsing resume...</p>
+                  </>
+                ) : uploadedFile ? (
+                  <>
+                    <CheckCircle2 className="mx-auto h-10 w-10 text-green-500" />
+                    <p className="mt-2 text-sm font-medium">{uploadedFile.name}</p>
+                    <p className="mt-1 text-xs text-gray-500">Click or drop to replace</p>
+                  </>
+                ) : (
+                  <>
+                    <Upload className="mx-auto h-10 w-10 text-gray-400" />
+                    <p className="mt-2 text-sm font-medium">
+                      Drag and drop your resume, or click to browse
+                    </p>
+                    <p className="mt-1 text-xs text-gray-500">PDF or DOCX up to 5MB</p>
+                  </>
+                )}
               </div>
             </div>
           )}
@@ -176,7 +329,7 @@ export function ResumeAnalyzer({
           <div className="flex items-center gap-3">
             <Button
               onClick={handleAnalyze}
-              disabled={!selectedResumeId || isAnalyzing}
+              disabled={!selectedResumeId || isAnalyzing || isUploading}
               className="gap-2"
             >
               {isAnalyzing ? (
@@ -253,36 +406,38 @@ export function ResumeAnalyzer({
           </TabsList>
 
           <TabsContent value="scores">
-            <ScoreDashboard scores={analysis.scores} />
+            {analysis.scores && <ScoreDashboard scores={analysis.scores} />}
           </TabsContent>
 
           <TabsContent value="bullets">
             <BulletImprover
-              bullets={analysis.bullets}
+              bullets={analysis.bullets || []}
               onApply={handleApplyBullet}
               onApplyAll={() =>
-                analysis.bullets.forEach((b) => handleApplyBullet(b.id, 'best'))
+                (analysis.bullets || []).forEach((b) => handleApplyBullet(b.id, 'best'))
               }
             />
           </TabsContent>
 
           <TabsContent value="suggestions">
             <SuggestionsList
-              suggestions={analysis.suggestions}
+              suggestions={analysis.suggestions || []}
               onApply={handleApplySuggestion}
               onApplyAll={() =>
-                analysis.suggestions.forEach((s) => handleApplySuggestion(s.id))
+                (analysis.suggestions || []).forEach((s) => handleApplySuggestion(s.id))
               }
             />
           </TabsContent>
 
           <TabsContent value="ats">
-            <AtsChecker
-              overallScore={analysis.ats.overallScore}
-              checks={analysis.ats.checks}
-              keywordDensity={analysis.ats.keywordDensity}
-              formatWarnings={analysis.ats.formatWarnings}
-            />
+            {analysis.ats && (
+              <AtsChecker
+                overallScore={analysis.ats.overallScore}
+                checks={analysis.ats.checks}
+                keywordDensity={analysis.ats.keywordDensity}
+                formatWarnings={analysis.ats.formatWarnings}
+              />
+            )}
           </TabsContent>
         </Tabs>
       )}

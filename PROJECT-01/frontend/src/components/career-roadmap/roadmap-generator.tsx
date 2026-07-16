@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { RoadmapTimeline } from './roadmap-timeline'
 import { Sparkles, ArrowRight, Target, Rocket, Calendar } from 'lucide-react'
+import { api } from '@/lib/api'
 
 interface RoadmapData {
   currentRole: string
@@ -110,12 +111,27 @@ export function RoadmapGenerator({
   const [currentRole, setCurrentRole] = React.useState('')
   const [targetRole, setTargetRole] = React.useState('')
   const [showTimeline, setShowTimeline] = React.useState(false)
-  const data = roadmap || defaultRoadmap
+  const [roadmapData, setRoadmapData] = React.useState<RoadmapData | null>(null)
+  const [isLoading, setIsLoading] = React.useState(false)
+  const data = roadmapData || roadmap || defaultRoadmap
 
-  const handleGenerate = () => {
-    if (currentRole && targetRole) {
-      onGenerate?.(currentRole, targetRole)
+  const handleGenerate = async () => {
+    if (!currentRole || !targetRole) return
+    setIsLoading(true)
+    try {
+      const result = await api.post<RoadmapData>('/ai/generate-roadmap/', {
+        current_role: currentRole,
+        target_role: targetRole,
+        timeline_months: 12,
+      })
+      setRoadmapData(result)
       setShowTimeline(true)
+      onGenerate?.(currentRole, targetRole)
+    } catch {
+      setShowTimeline(true)
+      onGenerate?.(currentRole, targetRole)
+    } finally {
+      setIsLoading(false)
     }
   }
 
@@ -166,11 +182,11 @@ export function RoadmapGenerator({
 
             <Button
               onClick={handleGenerate}
-              disabled={!currentRole || !targetRole || isGenerating}
+              disabled={!currentRole || !targetRole || isLoading}
               size="lg"
               className="w-full"
             >
-              {isGenerating ? (
+              {isLoading ? (
                 <>
                   <Sparkles className="mr-2 h-5 w-5 animate-pulse" />
                   Generating Your Roadmap...

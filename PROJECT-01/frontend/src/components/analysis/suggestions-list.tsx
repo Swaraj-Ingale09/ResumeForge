@@ -57,9 +57,21 @@ export function SuggestionsList({
   const [filter, setFilter] = React.useState<string | null>(null)
   const [appliedIds, setAppliedIds] = React.useState<Set<string>>(new Set())
 
+  const safeSuggestions = suggestions || []
+
   const filteredSuggestions = filter
-    ? suggestions.filter((s) => s.category === filter)
-    : suggestions
+    ? safeSuggestions.filter((s) => s.category === filter)
+    : safeSuggestions
+
+  if (safeSuggestions.length === 0) {
+    return (
+      <Card className={className}>
+        <CardContent className="p-8 text-center text-sm text-gray-500">
+          No suggestions available.
+        </CardContent>
+      </Card>
+    )
+  }
 
   const sortedSuggestions = [...filteredSuggestions].sort((a, b) => {
     const priorityOrder = { high: 0, medium: 1, low: 2 }
@@ -97,11 +109,11 @@ export function SuggestionsList({
             onClick={() => setFilter(null)}
             className="rounded-full"
           >
-            All ({suggestions.length})
+            All ({safeSuggestions.length})
           </Button>
           {categories.map((cat) => {
             const config = categoryConfig[cat]
-            const count = suggestions.filter((s) => s.category === cat).length
+            const count = safeSuggestions.filter((s) => s.category === cat).length
             return (
               <Button
                 key={cat}

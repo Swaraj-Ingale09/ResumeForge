@@ -94,6 +94,7 @@ class ResumeVersion(models.Model):
     version_number = models.IntegerField()
     snapshot = models.JSONField(default=dict)
     change_notes = models.TextField(blank=True, default="")
+    metadata = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

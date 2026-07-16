@@ -10,6 +10,11 @@ from apps.ai_services.views import (
     AIUsageSummaryViewSet,
     generate_summary,
     generate_resume_content,
+    roast_resume,
+    battle_resumes,
+    generate_roadmap,
+    generate_achievement,
+    generate_github_bullets,
 )
 
 router = DefaultRouter()
@@ -20,5 +25,10 @@ router.register(r"usage/summaries", AIUsageSummaryViewSet, basename="ai-usage-su
 urlpatterns = [
     path("generate-summary/", generate_summary, name="ai-generate-summary"),
     path("generate-resume-content/", generate_resume_content, name="ai-generate-resume-content"),
+    path("roast-resume/", roast_resume, name="ai-roast-resume"),
+    path("battle-resumes/", battle_resumes, name="ai-battle-resumes"),
+    path("generate-roadmap/", generate_roadmap, name="ai-generate-roadmap"),
+    path("generate-achievement/", generate_achievement, name="ai-generate-achievement"),
+    path("generate-github-bullets/", generate_github_bullets, name="ai-generate-github-bullets"),
     path("", include(router.urls)),
 ]

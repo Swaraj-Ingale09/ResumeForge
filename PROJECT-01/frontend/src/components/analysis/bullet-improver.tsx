@@ -37,9 +37,19 @@ export function BulletImprover({
   }
 
   const handleApplyAll = () => {
-    const allIds = new Set(bullets.map((b) => b.id))
+    const allIds = new Set((bullets || []).map((b) => b.id))
     setAppliedBullets(allIds)
     onApplyAll?.()
+  }
+
+  if (!bullets || bullets.length === 0) {
+    return (
+      <Card className={className}>
+        <CardContent className="p-8 text-center text-sm text-gray-500">
+          No bullet points to improve.
+        </CardContent>
+      </Card>
+    )
   }
 
   return (

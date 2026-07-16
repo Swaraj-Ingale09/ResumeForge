@@ -7,6 +7,8 @@ import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select'
 import { Star, GitFork, ExternalLink, Search, Grid3X3, List, Check } from 'lucide-react'
+import { api } from '@/lib/api'
+import { useUIStore } from '@/stores/ui-store'
 
 interface Repo {
   id: string
@@ -38,82 +40,49 @@ const languageColors: Record<string, string> = {
   Swift: 'bg-orange-400',
 }
 
-const mockRepos: Repo[] = [
-  {
-    id: '1',
-    name: 'resumeforge',
-    description: 'AI-powered resume builder with real-time analysis and optimization',
-    language: 'TypeScript',
-    stars: 42,
-    forks: 8,
-    updated_at: '2026-06-10',
-    url: 'https://github.com/user/resumeforge',
-    topics: ['nextjs', 'react', 'supabase'],
-  },
-  {
-    id: '2',
-    name: 'taskflow-api',
-    description: 'RESTful API for task management with authentication and real-time updates',
-    language: 'Python',
-    stars: 28,
-    forks: 5,
-    updated_at: '2026-06-08',
-    url: 'https://github.com/user/taskflow-api',
-    topics: ['fastapi', 'python', 'postgresql'],
-  },
-  {
-    id: '3',
-    name: 'portfolio-site',
-    description: 'Personal portfolio website built with Next.js and Tailwind CSS',
-    language: 'TypeScript',
-    stars: 15,
-    forks: 3,
-    updated_at: '2026-06-05',
-    url: 'https://github.com/user/portfolio-site',
-    topics: ['nextjs', 'tailwindcss'],
-  },
-  {
-    id: '4',
-    name: 'weather-dashboard',
-    description: 'Interactive weather dashboard with location-based forecasting',
-    language: 'JavaScript',
-    stars: 22,
-    forks: 6,
-    updated_at: '2026-05-28',
-    url: 'https://github.com/user/weather-dashboard',
-    topics: ['react', 'chartjs', 'api'],
-  },
-  {
-    id: '5',
-    name: 'ecommerce-backend',
-    description: 'Scalable e-commerce backend with payment processing and inventory',
-    language: 'Java',
-    stars: 35,
-    forks: 12,
-    updated_at: '2026-05-20',
-    url: 'https://github.com/user/ecommerce-backend',
-    topics: ['spring-boot', 'java', 'microservices'],
-  },
-  {
-    id: '6',
-    name: 'cli-tools',
-    description: 'Collection of useful CLI tools for developers',
-    language: 'Go',
-    stars: 18,
-    forks: 4,
-    updated_at: '2026-05-15',
-    url: 'https://github.com/user/cli-tools',
-    topics: ['go', 'cli', 'developer-tools'],
-  },
-]
-
 export function GitHubRepos({ onSelectRepos, selectedRepos: externalSelected }: GitHubReposProps) {
-  const [repos] = React.useState<Repo[]>(mockRepos)
+  const [repos, setRepos] = React.useState<Repo[]>([])
+  const [isLoading, setIsLoading] = React.useState(true)
   const [selected, setSelected] = React.useState<string[]>(externalSelected || [])
   const [search, setSearch] = React.useState('')
   const [languageFilter, setLanguageFilter] = React.useState('all')
   const [sortBy, setSortBy] = React.useState('stars')
   const [viewMode, setViewMode] = React.useState<'grid' | 'list'>('grid')
+  const { addToast } = useUIStore()
+
+  React.useEffect(() => {
+    async function loadRepos() {
+      try {
+        const data = await api.get<{ results: Array<{
+          id: string
+          name: string
+          description: string
+          language: string
+          stargazers_count: number
+          forks_count: number
+          updated_at: string
+          html_url: string
+          topics: string[]
+        }> }>('/github/profile/repositories/')
+        setRepos((data.results || []).map((r) => ({
+          id: r.id,
+          name: r.name,
+          description: r.description || '',
+          language: r.language || 'Unknown',
+          stars: r.stargazers_count,
+          forks: r.forks_count,
+          updated_at: r.updated_at,
+          url: r.html_url,
+          topics: r.topics || [],
+        })))
+      } catch {
+        addToast({ title: 'Failed to load repositories', variant: 'error' })
+      } finally {
+        setIsLoading(false)
+      }
+    }
+    loadRepos()
+  }, [addToast])
 
   const languages = React.useMemo(() => {
     const langs = new Set(repos.map((r) => r.language))
@@ -325,9 +294,20 @@ export function GitHubRepos({ onSelectRepos, selectedRepos: externalSelected }: 
         </div>
       )}
 
-      {filteredRepos.length === 0 && (
+      {filteredRepos.length === 0 && !isLoading && (
         <div className="text-center py-12">
-          <p className="text-gray-500">No repositories found matching your criteria.</p>
+          <p className="text-gray-500">
+            {repos.length === 0
+              ? 'No repositories found. Connect your GitHub first.'
+              : 'No repositories found matching your criteria.'}
+          </p>
+        </div>
+      )}
+
+      {isLoading && (
+        <div className="text-center py-12">
+          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-black border-t-transparent" />
+          <p className="mt-3 text-sm text-gray-500">Loading repositories...</p>
         </div>
       )}
     </div>
