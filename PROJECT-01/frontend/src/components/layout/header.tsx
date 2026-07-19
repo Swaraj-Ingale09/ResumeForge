@@ -15,7 +15,6 @@ import {
   DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu'
 import { LogOut, Settings, User, Bell, Search, Command } from 'lucide-react'
-import { motion } from 'framer-motion'
 
 function getGreeting() {
   const h = new Date().getHours()
@@ -29,12 +28,7 @@ export function Header() {
   const [searchOpen, setSearchOpen] = React.useState(false)
 
   return (
-    <motion.header
-      initial={{ y: -10, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: 0.4, ease: [0.33, 1, 0.68, 1] }}
-      className="sticky top-0 z-30 flex h-14 items-center border-b border-border/30 glass-strong"
-    >
+    <header className="sticky top-0 z-30 flex h-14 items-center border-b border-border/30 glass-strong animate-slide-down">
       <div className="flex flex-1 items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-3">
           <ThemeToggle />
@@ -44,12 +38,7 @@ export function Header() {
         </div>
 
         <div className="flex items-center gap-1.5">
-          <motion.div
-            layout
-            className="relative"
-            animate={{ width: searchOpen ? 280 : 'auto' }}
-            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-          >
+          <div className="relative transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]" style={{ width: searchOpen ? 280 : 'auto' }}>
             {searchOpen ? (
               <div className="flex items-center gap-2 rounded-xl border border-border/50 bg-background px-3 h-9">
                 <Search className="h-3.5 w-3.5 text-muted-foreground" />
@@ -75,27 +64,19 @@ export function Header() {
                 </kbd>
               </button>
             )}
-          </motion.div>
+          </div>
 
-          <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-            <Button variant="ghost" size="icon" className="relative h-9 w-9">
-              <motion.div animate={{ rotate: [0, 10, -10, 0] }} transition={{ duration: 2, repeat: Infinity, repeatDelay: 5 }}>
-                <Bell className="h-4 w-4" />
-              </motion.div>
-              <motion.span
-                className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-accent-magenta"
-                animate={{ scale: [1, 1.3, 1] }}
-                transition={{ duration: 2, repeat: Infinity }}
-              />
-            </Button>
-          </motion.div>
+          <Button variant="ghost" size="icon" className="relative h-9 w-9 hover:scale-105 active:scale-95 transition-transform">
+            <Bell className="h-4 w-4 animate-bell-ring" />
+            <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-accent-magenta animate-pulse-scale" />
+          </Button>
 
           {user && (
             <DropdownMenu>
               <DropdownMenuTrigger>
-                <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
+                <div className="hover:scale-105 active:scale-95 transition-transform">
                   <Avatar src={user.avatar_url} alt={user.full_name} size="sm" />
-                </motion.div>
+                </div>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-52 rounded-xl">
                 <DropdownMenuLabel>
@@ -120,6 +101,6 @@ export function Header() {
           )}
         </div>
       </div>
-    </motion.header>
+    </header>
   )
 }

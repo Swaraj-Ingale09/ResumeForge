@@ -15,6 +15,7 @@ from apps.ai_services.views import (
     generate_roadmap,
     generate_achievement,
     generate_github_bullets,
+    tailor_resume,
 )
 
 router = DefaultRouter()
@@ -30,5 +31,6 @@ urlpatterns = [
     path("generate-roadmap/", generate_roadmap, name="ai-generate-roadmap"),
     path("generate-achievement/", generate_achievement, name="ai-generate-achievement"),
     path("generate-github-bullets/", generate_github_bullets, name="ai-generate-github-bullets"),
+    path("tailor-resume/", tailor_resume, name="ai-tailor-resume"),
     path("", include(router.urls)),
 ]

@@ -127,8 +127,8 @@ export function LearningRecommendations({ missingSkills, learningPlan }: Learnin
                   </div>
                   {activePhase === phase.phase && (
                     <div className="mt-3 flex flex-wrap gap-1.5 border-t pt-3">
-                      {(phase.skills ?? []).map((skill) => (
-                        <Badge key={skill} className="bg-indigo-100 text-indigo-700 text-[10px]">{skill}</Badge>
+                      {(phase.skills ?? []).map((skill, skillIdx) => (
+                        <Badge key={`${phase.phase}-${skill}-${skillIdx}`} className="bg-indigo-100 text-indigo-700 text-[10px]">{skill}</Badge>
                       ))}
                     </div>
                   )}
@@ -146,14 +146,14 @@ export function LearningRecommendations({ missingSkills, learningPlan }: Learnin
         </p>
       </div>
 
-      {sortedSkills.map((skill) => {
+      {sortedSkills.map((skill, index) => {
         const isExpanded = expandedSkills.has(skill.name)
         const existingProgress = progress.find(
           (p) => p.skill_name.toLowerCase() === skill.name.toLowerCase()
         )
 
         return (
-          <Card key={skill.name} className="overflow-hidden">
+          <Card key={`${skill.name}-${skill.category}-${index}`} className="overflow-hidden">
             <CardContent className="p-0">
               <button
                 className="flex w-full items-center justify-between p-4 text-left hover:bg-gray-50 transition-colors"

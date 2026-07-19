@@ -1,8 +1,24 @@
 'use client'
 
 import * as React from 'react'
-import { ResumeAnalyzer } from '@/components/analysis/resume-analyzer'
+import dynamic from 'next/dynamic'
 import { api } from '@/lib/api'
+
+const ResumeAnalyzer = dynamic(
+  () => import('@/components/analysis/resume-analyzer').then(m => ({ default: m.ResumeAnalyzer })),
+  { ssr: false, loading: () => <PageLoader /> }
+)
+
+function PageLoader() {
+  return (
+    <div className="flex items-center justify-center py-20">
+      <div className="flex flex-col items-center gap-3">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-gray-200 border-t-black" />
+        <p className="text-sm text-gray-500">Loading Resume Analyzer...</p>
+      </div>
+    </div>
+  )
+}
 
 export default function AnalyzePage() {
   const [resumes, setResumes] = React.useState<Array<{ id: string; title: string }>>([])

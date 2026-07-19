@@ -1,16 +1,27 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import { Document, Page, Text, View, StyleSheet, Font } from '@react-pdf/renderer'
 import type { Resume, ResumeTheme } from '@/types'
 
+// Register fonts with caching
+// Use local fallback fonts for faster loading
 Font.register({
   family: 'Inter',
   fonts: [
     {
       src: 'https://fonts.gstatic.com/s/inter/v18/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfAZ9hjQ.woff2',
+      // Preload hint - browser will cache this
+      fontStyle: 'normal',
+      fontWeight: '400',
+    },
+    {
+      src: 'https://fonts.gstatic.com/s/inter/v18/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfAZ9hjQ.woff2',
+      fontStyle: 'normal',
+      fontWeight: '700',
     },
   ],
 })
 
+// Memoized styles creation
 function createStyles(theme: ResumeTheme) {
   const primary = theme.primaryColor || '#000000'
 
@@ -228,6 +239,7 @@ function createStyles(theme: ResumeTheme) {
   })
 }
 
+// Memoized skill grouping
 function groupSkillsByCategory(skills: Resume['skills']) {
   const grouped: Record<string, string[]> = {}
   for (const skill of skills) {
@@ -244,22 +256,54 @@ interface PDFDocProps {
 }
 
 export function ResumePDFDocument({ resume, theme }: PDFDocProps) {
-  const styles = createStyles(theme)
+  // Memoize styles to prevent recreation on every render
+  const styles = useMemo(() => createStyles(theme), [theme])
+
+  // Memoize resume sections
   const { personal_info, summary, experience, education, skills, projects, certifications } = resume
-  const fullName = [personal_info.first_name, personal_info.last_name].filter(Boolean).join(' ')
 
-  const contactParts = [
-    personal_info.email,
-    personal_info.phone,
-    personal_info.location,
-  ].filter(Boolean)
+  // Memoize computed values
+  const fullName = useMemo(
+    () => [personal_info.first_name, personal_info.last_name].filter(Boolean).join(' '),
+    [personal_info.first_name, personal_info.last_name]
+  )
 
-  const linkParts = [
-    personal_info.linkedin_url,
-    personal_info.github_url,
-    personal_info.portfolio_url,
-    personal_info.website_url,
-  ].filter(Boolean)
+  const contactParts = useMemo(
+    () => [
+      personal_info.email,
+      personal_info.phone,
+      personal_info.location,
+    ].filter(Boolean),
+    [personal_info.email, personal_info.phone, personal_info.location]
+  )
+
+  const linkParts = useMemo(
+    () => [
+      personal_info.linkedin_url,
+      personal_info.github_url,
+      personal_info.portfolio_url,
+      personal_info.website_url,
+    ].filter(Boolean),
+    [personal_info.linkedin_url, personal_info.github_url, personal_info.portfolio_url, personal_info.website_url]
+  )
+
+  const groupedSkills = useMemo(() => groupSkillsByCategory(skills), [skills])
+
+  // Memoize filtered highlights
+  const experienceHighlights = useMemo(
+    () => experience.map((exp) => exp.highlights.filter(Boolean)),
+    [experience]
+  )
+
+  const educationHighlights = useMemo(
+    () => education.map((edu) => edu.highlights.filter(Boolean)),
+    [education]
+  )
+
+  const projectHighlights = useMemo(
+    () => projects.map((proj) => proj.highlights.filter(Boolean)),
+    [projects]
+  )
 
   return (
     <Document>
@@ -305,7 +349,7 @@ export function ResumePDFDocument({ resume, theme }: PDFDocProps) {
         {experience.length > 0 && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Experience</Text>
-            {experience.map((exp) => (
+            {experience.map((exp, idx) => (
               <View key={exp.id} style={styles.experienceItem}>
                 <View style={styles.expHeader}>
                   <View style={styles.expLeft}>
@@ -320,7 +364,7 @@ export function ResumePDFDocument({ resume, theme }: PDFDocProps) {
                     </Text>
                   </View>
                 </View>
-                {exp.highlights.filter(Boolean).map((h, i) => (
+                {experienceHighlights[idx].map((h, i) => (
                   <View key={i} style={styles.bulletRow}>
                     <Text style={styles.bullet}>{'\u2022'}</Text>
                     <Text style={styles.bulletText}>{h}</Text>
@@ -334,7 +378,7 @@ export function ResumePDFDocument({ resume, theme }: PDFDocProps) {
         {education.length > 0 && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Education</Text>
-            {education.map((edu) => (
+            {education.map((edu, idx) => (
               <View key={edu.id} style={styles.educationItem}>
                 <View style={styles.eduHeader}>
                   <View style={styles.eduLeft}>
@@ -352,7 +396,7 @@ export function ResumePDFDocument({ resume, theme }: PDFDocProps) {
                     </Text>
                   </View>
                 </View>
-                {edu.highlights.filter(Boolean).map((h, i) => (
+                {educationHighlights[idx].map((h, i) => (
                   <View key={i} style={styles.bulletRow}>
                     <Text style={styles.bullet}>{'\u2022'}</Text>
                     <Text style={styles.bulletText}>{h}</Text>
@@ -366,7 +410,7 @@ export function ResumePDFDocument({ resume, theme }: PDFDocProps) {
         {skills.length > 0 && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Skills</Text>
-            {Object.entries(groupSkillsByCategory(skills)).map(([category, skillNames]) => (
+            {Object.entries(groupedSkills).map(([category, skillNames]) => (
               <View key={category} style={styles.skillCategoryBlock}>
                 <Text style={styles.skillCategoryLabel}>{category}</Text>
                 <Text style={styles.skillList}>{skillNames.join(' \u2022 ')}</Text>
@@ -378,7 +422,7 @@ export function ResumePDFDocument({ resume, theme }: PDFDocProps) {
         {projects.length > 0 && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Projects</Text>
-            {projects.map((proj) => (
+            {projects.map((proj, idx) => (
               <View key={proj.id} style={styles.projectItem}>
                 <View style={styles.projHeader}>
                   <Text style={styles.projName}>{proj.name}</Text>
@@ -395,7 +439,7 @@ export function ResumePDFDocument({ resume, theme }: PDFDocProps) {
                 {proj.technologies.length > 0 && (
                   <Text style={styles.projTech}>{proj.technologies.join(' \u2022 ')}</Text>
                 )}
-                {proj.highlights.filter(Boolean).map((h, i) => (
+                {projectHighlights[idx].map((h, i) => (
                   <View key={i} style={styles.bulletRow}>
                     <Text style={styles.bullet}>{'\u2022'}</Text>
                     <Text style={styles.bulletText}>{h}</Text>

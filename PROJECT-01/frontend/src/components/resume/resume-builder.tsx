@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import dynamic from 'next/dynamic'
 import { useResumeStore } from '@/stores/resume-store'
 import { PersonalInfoStep } from '@/components/resume/steps/personal-info-step'
 import { SummaryStep } from '@/components/resume/steps/summary-step'
@@ -10,12 +11,7 @@ import { SkillsStep } from '@/components/resume/steps/skills-step'
 import { ProjectsStep } from '@/components/resume/steps/projects-step'
 import { CertificationsStep } from '@/components/resume/steps/certifications-step'
 import { CoverLetterStep } from '@/components/resume/steps/cover-letter-step'
-import { ResumePreview } from '@/components/resume/preview/resume-preview'
 import { BuilderToolbar } from '@/components/resume/toolbar/builder-toolbar'
-import { ATSScorePanel } from '@/components/resume/panels/ats-score-panel'
-import { AISuggestionsPanel } from '@/components/resume/panels/ai-suggestions-panel'
-import { JDMatcherPanel } from '@/components/resume/panels/jd-matcher-panel'
-import { ResumeManager } from '@/components/resume/manager/resume-manager'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
@@ -32,6 +28,49 @@ import {
   Mail,
 } from 'lucide-react'
 import { RESUME_STEPS } from '@/types'
+
+// Heavy panels - lazy loaded (only compile when tab is opened)
+const ATSScorePanel = dynamic(
+  () => import('@/components/resume/panels/ats-score-panel').then(m => ({ default: m.ATSScorePanel })),
+  { ssr: false, loading: () => <PanelLoader /> }
+)
+const AISuggestionsPanel = dynamic(
+  () => import('@/components/resume/panels/ai-suggestions-panel').then(m => ({ default: m.AISuggestionsPanel })),
+  { ssr: false, loading: () => <PanelLoader /> }
+)
+const JDMatcherPanel = dynamic(
+  () => import('@/components/resume/panels/jd-matcher-panel').then(m => ({ default: m.JDMatcherPanel })),
+  { ssr: false, loading: () => <PanelLoader /> }
+)
+const ResumeManager = dynamic(
+  () => import('@/components/resume/manager/resume-manager').then(m => ({ default: m.ResumeManager })),
+  { ssr: false, loading: () => <PanelLoader /> }
+)
+
+// Preview - lazy loaded
+const ResumePreview = dynamic(
+  () => import('@/components/resume/preview/resume-preview').then(m => ({ default: m.ResumePreview })),
+  { ssr: false, loading: () => <PreviewLoader /> }
+)
+
+function PanelLoader() {
+  return (
+    <div className="flex items-center justify-center py-8">
+      <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-200 border-t-black" />
+    </div>
+  )
+}
+
+function PreviewLoader() {
+  return (
+    <div className="flex items-center justify-center bg-white shadow-lg" style={{ minHeight: 600 }}>
+      <div className="flex flex-col items-center gap-2">
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-200 border-t-black" />
+        <p className="text-xs text-gray-400">Loading preview...</p>
+      </div>
+    </div>
+  )
+}
 
 const STEP_COMPONENTS: Record<string, React.FC> = {
   personal: PersonalInfoStep,

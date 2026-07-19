@@ -471,3 +471,75 @@ Each bullet should quantify achievements, use strong action verbs, and highlight
         return Response(result, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
     return Response(result, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SkillGapThrottle])
+def tailor_resume(request):
+    """
+    Context-aware resume tailoring engine.
+
+    Input:
+    - resume_data: Full resume JSON
+    - job_description: Raw JD text
+    - target_role: Target job title
+    - target_company: Target company name
+
+    Returns:
+    - optimized_resume: Tailored resume JSON
+    - keyword_coverage_before/after: ATS keyword scores
+    - transformations: Detailed list of changes
+    - confidence_score: Overall quality score
+    - validation_status: Factual accuracy status
+    - ats_score_before/after: ATS compatibility scores
+    """
+    resume_data = request.data.get("resume_data")
+    job_description = request.data.get("job_description", "")
+    target_role = request.data.get("target_role", "")
+    target_company = request.data.get("target_company", "")
+
+    if not resume_data:
+        return Response(
+            {"error": "resume_data is required"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if not job_description:
+        return Response(
+            {"error": "job_description is required for tailoring"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        check_usage_limit(request.user)
+    except AIUsageLimitExceeded as e:
+        return Response({"error": str(e)}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
+    from apps.ai_services.resume_tailoring_service import get_tailoring_service
+
+    service = get_tailoring_service()
+    result = service.tailor_resume(
+        resume_data=resume_data,
+        job_description=job_description,
+        target_role=target_role,
+        target_company=target_company,
+    )
+
+    # Log usage
+    try:
+        from apps.ai_services.usage_limit import log_ai_usage
+        log_ai_usage(
+            user=request.user,
+            feature="resume_tailoring",
+            tokens=0,
+            provider="hybrid",
+            model="tailoring-v1",
+            task_type="resume_optimization",
+            status="success" if result.get("validation_status") != "failed" else "error",
+            latency_ms=result.get("processing_time_ms", 0),
+        )
+    except Exception as e:
+        logger.warning(f"Failed to log AI usage: {e}")
+
+    return Response(result, status=status.HTTP_200_OK)

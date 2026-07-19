@@ -1,15 +1,8 @@
 /**
  * Real file parsing for PDF and DOCX files.
  * Extracts text content from uploaded resume files.
+ * Uses dynamic imports for heavy libraries (pdfjs-dist, mammoth).
  */
-
-import * as pdfjsLib from 'pdfjs-dist'
-import mammoth from 'mammoth'
-
-// Set worker source for pdf.js
-if (typeof window !== 'undefined') {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`
-}
 
 export interface ParsedFile {
   text: string
@@ -27,12 +20,34 @@ export interface SectionDetection {
   content: string
 }
 
+// Lazy-loaded library instances
+let pdfjsLib: any = null
+let mammothLib: any = null
+
+async function getPdfjs() {
+  if (!pdfjsLib) {
+    pdfjsLib = await import('pdfjs-dist')
+    if (typeof window !== 'undefined') {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`
+    }
+  }
+  return pdfjsLib
+}
+
+async function getMammoth() {
+  if (!mammothLib) {
+    mammothLib = await import('mammoth')
+  }
+  return mammothLib
+}
+
 /**
  * Extract text from a PDF file using pdf.js
  */
 async function extractPdfText(file: File): Promise<{ text: string; pages: number }> {
+  const pdfjs = await getPdfjs()
   const arrayBuffer = await file.arrayBuffer()
-  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise
+  const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise
   const totalPages = pdf.numPages
   const textParts: string[] = []
 
@@ -55,6 +70,7 @@ async function extractPdfText(file: File): Promise<{ text: string; pages: number
  * Extract text from a DOCX file using mammoth
  */
 async function extractDocxText(file: File): Promise<string> {
+  const mammoth = await getMammoth()
   const arrayBuffer = await file.arrayBuffer()
   const result = await mammoth.extractRawText({ arrayBuffer })
   return result.value

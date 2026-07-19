@@ -16,6 +16,17 @@ interface ResumePreviewProps {
 // A4 height in pixels at 96 DPI = 1123px (297mm)
 const A4_HEIGHT_PX = 1123
 
+function TemplateLoader() {
+  return (
+    <div className="flex items-center justify-center bg-white" style={{ minHeight: 1123, minWidth: 794 }}>
+      <div className="flex flex-col items-center gap-2">
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-200 border-t-black" />
+        <p className="text-xs text-gray-400">Loading template...</p>
+      </div>
+    </div>
+  )
+}
+
 export function ResumePreview({ scale = 1, className, fluid = false, showPageWarning = true }: ResumePreviewProps) {
   const { currentResume, theme } = useResumeStore()
   const containerRef = React.useRef<HTMLDivElement>(null)
@@ -46,7 +57,9 @@ export function ResumePreview({ scale = 1, className, fluid = false, showPageWar
           className={cn('bg-white shadow-lg w-full', className)}
           style={{ zoom: scale }}
         >
-          <Template resume={currentResume} theme={theme} scale={1} fluid={false} />
+          <React.Suspense fallback={<TemplateLoader />}>
+            <Template resume={currentResume} theme={theme} scale={1} fluid={false} />
+          </React.Suspense>
         </div>
         {showPageWarning && pageCount > 1 && (
           <div className="flex items-center gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-700">
@@ -69,7 +82,9 @@ export function ResumePreview({ scale = 1, className, fluid = false, showPageWar
   return (
     <div className="space-y-2">
       <div ref={containerRef} className={cn('bg-white shadow-lg', className)}>
-        <Template resume={currentResume} theme={theme} scale={scale} />
+        <React.Suspense fallback={<TemplateLoader />}>
+          <Template resume={currentResume} theme={theme} scale={scale} />
+        </React.Suspense>
       </div>
       {showPageWarning && pageCount > 1 && (
         <div className="flex items-center gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-700">
