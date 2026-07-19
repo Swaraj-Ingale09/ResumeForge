@@ -8,6 +8,7 @@ import type {
   PriorityMatrix,
   CareerTrajectory,
   MarketIntelligence,
+  ParsedJobDescription,
 } from '@/lib/skill-gap-api'
 
 interface SkillGapState {
@@ -15,6 +16,7 @@ interface SkillGapState {
   currentSkills: Array<{ name: string; category: string; proficiency: string; source: string }>
   targetRole: string
   jobDescription: string
+  parsedJD: ParsedJobDescription | null
   analysis: SkillGapAnalysisResponse | null
   analyses: Array<{ id: string; target_role: string; overall_match: number; created_at: string }>
   progress: SkillProgress[]
@@ -25,6 +27,7 @@ interface SkillGapState {
 
   isExtracting: boolean
   isAnalyzing: boolean
+  isParsingJD: boolean
   isLoadingHistory: boolean
   isLoadingProgress: boolean
   error: string | null
@@ -35,6 +38,7 @@ interface SkillGapState {
   removeCurrentSkill: (name: string) => void
   setCurrentSkills: (skills: Array<{ name: string; category: string; proficiency: string; source: string }>) => void
 
+  parseJD: (jdText: string) => Promise<ParsedJobDescription | null>
   extractFromResume: (resumeText: string) => Promise<ExtractedSkill[]>
   extractFromJD: (jdText: string) => Promise<ExtractedSkill[]>
   analyzeGap: () => Promise<SkillGapAnalysisResponse | null>
@@ -52,6 +56,7 @@ export const useSkillGapStore = create<SkillGapState>((set, get) => ({
   currentSkills: [],
   targetRole: '',
   jobDescription: '',
+  parsedJD: null,
   analysis: null,
   analyses: [],
   progress: [],
@@ -62,12 +67,13 @@ export const useSkillGapStore = create<SkillGapState>((set, get) => ({
 
   isExtracting: false,
   isAnalyzing: false,
+  isParsingJD: false,
   isLoadingHistory: false,
   isLoadingProgress: false,
   error: null,
 
   setTargetRole: (role) => set({ targetRole: role }),
-  setJobDescription: (jd) => set({ jobDescription: jd }),
+  setJobDescription: (jd) => set({ jobDescription: jd, parsedJD: null }),
 
   addCurrentSkill: (skill) =>
     set((state) => {
@@ -81,6 +87,23 @@ export const useSkillGapStore = create<SkillGapState>((set, get) => ({
     })),
 
   setCurrentSkills: (skills) => set({ currentSkills: skills }),
+
+  parseJD: async (jdText) => {
+    if (!jdText.trim()) {
+      set({ parsedJD: null })
+      return null
+    }
+    set({ isParsingJD: true, error: null })
+    try {
+      const result = await skillGapApi.parseJD(jdText)
+      set({ parsedJD: result, isParsingJD: false })
+      return result
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'JD parsing failed'
+      set({ error: msg, isParsingJD: false })
+      return null
+    }
+  },
 
   extractFromResume: async (resumeText) => {
     set({ isExtracting: true, error: null })

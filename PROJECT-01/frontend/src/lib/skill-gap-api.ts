@@ -27,6 +27,32 @@ export interface ExtractSkillsResponse {
   processing_time_ms: number
 }
 
+export interface ParsedJDSkill {
+  name: string
+  canonical_name: string
+  category: string
+  importance: string
+  context: string
+  confidence: number
+}
+
+export interface ParsedJDExperience {
+  min_years: number | null
+  max_years: number | null
+  seniority_level: string
+  raw_text: string
+}
+
+export interface ParsedJobDescription {
+  role_title: string
+  experience_level: ParsedJDExperience
+  required_skills: ParsedJDSkill[]
+  preferred_skills: ParsedJDSkill[]
+  responsibilities: string[]
+  qualifications: string[]
+  overall_confidence: number
+}
+
 export interface SkillGapAnalysisResponse {
   id: string
   target_role: string
@@ -46,6 +72,8 @@ export interface SkillGapAnalysisResponse {
   ai_raw_response: Record<string, unknown>
   processing_time_ms: number
   created_at: string
+  parsed_jd: ParsedJobDescription | null
+  confidence_score: number
 }
 
 export interface RequiredSkill {
@@ -168,6 +196,9 @@ export const skillGapApi = {
     current_skills?: Array<Record<string, unknown>>
     resume_data?: Record<string, unknown>
   }) => api.postWithRetry<SkillGapAnalysisResponse>('/skill-gap/analyze/', data),
+
+  parseJD: (job_description: string) =>
+    api.post<ParsedJobDescription>('/skill-gap/parse-jd/', { job_description }),
 
   getHistory: () => api.get<Array<{ id: string; target_role: string; overall_match: number; created_at: string }>>('/skill-gap/history/'),
 

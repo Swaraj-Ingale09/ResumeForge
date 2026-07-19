@@ -12,7 +12,8 @@ import {
 } from '@/components/ui/select'
 import {
   Target, Search, X, Plus, Loader2, Sparkles, History, BarChart3,
-  GitCompare, Route, CheckCircle2, BookOpen, TrendingUp, Download
+  GitCompare, Route, CheckCircle2, BookOpen, TrendingUp, Download,
+  FileText, AlertCircle
 } from 'lucide-react'
 import { useSkillGapStore } from '@/stores/skill-gap-store'
 import { SkillExtractor } from './skill-extractor'
@@ -52,9 +53,11 @@ export function SkillGapAnalyzer() {
     currentSkills,
     targetRole,
     jobDescription,
+    parsedJD,
     analysis,
     analyses,
     isAnalyzing,
+    isParsingJD,
     isLoadingHistory,
     error,
     setTargetRole,
@@ -62,6 +65,7 @@ export function SkillGapAnalyzer() {
     addCurrentSkill,
     removeCurrentSkill,
     setCurrentSkills,
+    parseJD,
     analyzeGap,
     loadHistory,
     loadAnalysis,
@@ -82,6 +86,17 @@ export function SkillGapAnalyzer() {
       setHistoryLoaded(true)
     }
   }, [loadHistory, historyLoaded])
+
+  // Auto-parse JD when user pastes content (debounced)
+  React.useEffect(() => {
+    if (!jobDescription || jobDescription.trim().length < 50) {
+      return
+    }
+    const timer = setTimeout(() => {
+      parseJD(jobDescription)
+    }, 800)
+    return () => clearTimeout(timer)
+  }, [jobDescription, parseJD])
 
   const addSkill = () => {
     if (!newSkillName.trim()) return
@@ -178,13 +193,92 @@ export function SkillGapAnalyzer() {
               <div className="space-y-2">
                 <label className="text-sm font-medium">Job Description (Optional)</label>
                 <Textarea
-                  placeholder="Paste the job description for more accurate analysis...&#10;&#10;The AI will extract required skills and tailor the gap analysis to this specific role."
+                  placeholder="Paste the job description for more accurate analysis...&#10;&#10;The AI will parse and extract required skills, experience level, and tailor the gap analysis to this specific role."
                   value={jobDescription}
                   onChange={(e) => setJobDescription(e.target.value)}
                   rows={5}
                   className="font-mono text-sm"
                 />
               </div>
+
+              {/* JD Parsing Preview */}
+              {isParsingJD && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Parsing job description...
+                </div>
+              )}
+              {parsedJD && !isParsingJD && (
+                <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <FileText className="h-4 w-4 text-primary" />
+                      <span className="text-sm font-semibold text-primary">JD Parsed Successfully</span>
+                    </div>
+                    <Badge variant="outline" className="text-xs">
+                      {Math.round(parsedJD.overall_confidence * 100)}% confidence
+                    </Badge>
+                  </div>
+
+                  <div className="grid gap-2 text-sm md:grid-cols-2">
+                    <div>
+                      <span className="text-muted-foreground">Detected Role:</span>
+                      <span className="ml-1 font-medium">{parsedJD.role_title}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Experience:</span>
+                      <span className="ml-1 font-medium capitalize">
+                        {parsedJD.experience_level.seniority_level}
+                        {parsedJD.experience_level.min_years && ` (${parsedJD.experience_level.min_years}${parsedJD.experience_level.max_years ? `-${parsedJD.experience_level.max_years}` : ''} years)`}
+                      </span>
+                    </div>
+                  </div>
+
+                  {parsedJD.required_skills.length > 0 && (
+                    <div>
+                      <span className="text-xs font-medium text-muted-foreground">Required Skills Found:</span>
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {parsedJD.required_skills.map((s) => (
+                          <Badge key={s.canonical_name} variant="secondary" className="text-xs bg-red-100 text-red-700">
+                            {s.canonical_name}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {parsedJD.preferred_skills.length > 0 && (
+                    <div>
+                      <span className="text-xs font-medium text-muted-foreground">Preferred Skills Found:</span>
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {parsedJD.preferred_skills.map((s) => (
+                          <Badge key={s.canonical_name} variant="secondary" className="text-xs bg-blue-100 text-blue-700">
+                            {s.canonical_name}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {parsedJD.responsibilities.length > 0 && (
+                    <div>
+                      <span className="text-xs font-medium text-muted-foreground">
+                        {parsedJD.responsibilities.length} responsibilities extracted
+                      </span>
+                    </div>
+                  )}
+
+                  <p className="text-xs text-muted-foreground">
+                    Add your current skills below, then click Analyze to compare against these requirements.
+                  </p>
+                </div>
+              )}
+              {!parsedJD && !isParsingJD && jobDescription && jobDescription.length >= 50 && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <AlertCircle className="h-4 w-4" />
+                  Could not parse JD. Analysis will use raw text.
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -334,9 +428,20 @@ export function SkillGapAnalyzer() {
           {analysis ? (
             <>
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold">
-                  Results: {analysis.target_role || 'Skill Gap Analysis'}
-                </h2>
+                <div className="flex items-center gap-3">
+                  <h2 className="text-lg font-bold">
+                    Results: {analysis.target_role || 'Skill Gap Analysis'}
+                  </h2>
+                  {analysis.confidence_score && (
+                    <Badge variant="outline" className={`text-xs ${
+                      analysis.confidence_score >= 0.8 ? 'border-green-500 text-green-700' :
+                      analysis.confidence_score >= 0.6 ? 'border-yellow-500 text-yellow-700' :
+                      'border-red-500 text-red-700'
+                    }`}>
+                      {Math.round(analysis.confidence_score * 100)}% confidence
+                    </Badge>
+                  )}
+                </div>
                 <Button variant="outline" size="sm" onClick={() => setActiveTab('input')}>
                   New Analysis
                 </Button>

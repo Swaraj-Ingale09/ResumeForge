@@ -68,6 +68,8 @@ class SkillGapOutputSerializer(serializers.Serializer):
     market_intelligence = serializers.DictField(required=False, default=dict)
     executive_summary = serializers.CharField(max_length=5000, default="")
     overall_match = serializers.FloatField(min_value=0, max_value=100)
+    parsed_jd = serializers.DictField(required=False, default=None)
+    confidence_score = serializers.FloatField(min_value=0, max_value=1, required=False, default=0.5)
 
 
 class SkillExtractionOutputSerializer(serializers.Serializer):

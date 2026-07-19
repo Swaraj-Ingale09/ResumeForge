@@ -22,6 +22,7 @@ from .prompts.skill_gap import (
     SKILL_GAP_SYSTEM,
     EXTRACT_SKILLS_PROMPT,
     ANALYZE_GAP_PROMPT,
+    ANALYZE_GAP_PROMPT_WITH_JD,
     EXTRACT_FROM_RESUME_PROMPT,
 )
 from .prompts.summary_generation import SUMMARY_GENERATION_SYSTEM, SUMMARY_GENERATION_PROMPT
@@ -422,7 +423,17 @@ Return JSON:
         current_skills: list = None,
         resume_data: dict = None,
     ) -> dict:
-        """Full AI-powered skill gap analysis."""
+        """
+        Hybrid AI-powered skill gap analysis.
+
+        Pipeline:
+        1. Parse JD if provided (deterministic)
+        2. Normalize user skills (deterministic)
+        3. Run deterministic matching
+        4. Build enhanced prompt with pre-processed data
+        5. AI analysis
+        6. Post-validate AI output against deterministic results
+        """
         start_time = time.time()
 
         if current_skills is None:
@@ -430,29 +441,101 @@ Return JSON:
         if resume_data is None:
             resume_data = {}
 
-        # Build context for what the user provided
+        # ── Phase 1: Parse JD if provided ──
+        parsed_jd = None
+        parsed_jd_dict = None
+        if job_description:
+            try:
+                from apps.skill_gap.jd_parser import parse_job_description, parse_jd_to_dict
+                parsed_jd = parse_job_description(job_description)
+                parsed_jd_dict = parse_jd_to_dict(job_description)
+            except Exception as e:
+                logger.warning(f"JD parsing failed, falling back to raw text: {e}")
+
+        # ── Phase 2: Normalize user skills ──
+        normalized_user_skills = []
+        skill_matcher = None
+        try:
+            from apps.skill_gap.skill_matcher import get_matcher
+            skill_matcher = get_matcher()
+            normalized_user_skills = skill_matcher.normalize_user_skills(current_skills)
+        except Exception as e:
+            logger.warning(f"Skill normalization failed: {e}")
+
+        # ── Phase 3: Deterministic matching ──
+        deterministic_context = ""
+        deterministic_gap = None
+        if skill_matcher and parsed_jd:
+            try:
+                all_required = []
+                for s in parsed_jd.required_skills:
+                    all_required.append({
+                        "name": s.canonical_name,
+                        "importance": s.importance,
+                        "required_level": "intermediate",
+                        "category": s.category,
+                    })
+                for s in parsed_jd.preferred_skills:
+                    all_required.append({
+                        "name": s.canonical_name,
+                        "importance": s.importance,
+                        "required_level": "intermediate",
+                        "category": s.category,
+                    })
+
+                deterministic_gap = skill_matcher.compute_deterministic_gap(
+                    normalized_user_skills, all_required
+                )
+
+                det_lines = []
+                det_lines.append(f"DETERMINISTIC MATCHING RESULTS ({deterministic_gap.match_percentage}% match):")
+                det_lines.append(f"Total required: {deterministic_gap.total_required}")
+                det_lines.append(f"Matched: {len(deterministic_gap.matched)}")
+                det_lines.append(f"Missing: {len(deterministic_gap.missing)}")
+                det_lines.append(f"Implied (via skill relationships): {len(deterministic_gap.implied)}")
+
+                if deterministic_gap.matched:
+                    det_lines.append("\nMATCHED SKILLS:")
+                    for m in deterministic_gap.matched:
+                        det_lines.append(f"  - {m.skill_name}: {m.match_type} match ({m.user_level} vs {m.required_level}) [{m.notes}]")
+
+                if deterministic_gap.missing:
+                    det_lines.append("\nMISSING SKILLS:")
+                    for m in deterministic_gap.missing:
+                        det_lines.append(f"  - {m.skill_name}: {m.importance} importance, required level: {m.required_level}")
+
+                if deterministic_gap.implied:
+                    det_lines.append("\nIMPLIED SKILLS (likely known from other skills):")
+                    for m in deterministic_gap.implied:
+                        det_lines.append(f"  - {m.skill_name}: implied by related skill [{m.notes}]")
+
+                deterministic_context = "\n".join(det_lines)
+            except Exception as e:
+                logger.warning(f"Deterministic matching failed: {e}")
+
+        # ── Phase 4: Build enhanced prompt ──
         user_provided = []
         if target_role:
             user_provided.append(f"Target Role: {target_role}")
         if job_description:
-            user_provided.append("A job description has been provided below.")
+            user_provided.append("A job description has been provided and parsed.")
         if current_skills:
-            user_provided.append(f"{len(current_skills)} current skills have been provided.")
+            user_provided.append(f"{len(current_skills)} current skills have been provided (normalized).")
         if not user_provided:
             user_provided.append("The user has not provided specific inputs. Perform a general career analysis.")
 
-        current_skills_json = json.dumps(current_skills, indent=2) if current_skills else "No skills provided"
+        current_skills_json = json.dumps(
+            [{"name": s.canonical_name, "category": s.category, "proficiency": s.proficiency, "source": s.source}
+             for s in normalized_user_skills] if normalized_user_skills else current_skills,
+            indent=2
+        ) if (normalized_user_skills or current_skills) else "No skills provided"
+
         if resume_data and not current_skills:
             current_skills_json = f"Resume Data:\n{json.dumps(resume_data, indent=2)}"
 
-        job_description_section = ""
-        if job_description:
-            job_description_section = f"JOB DESCRIPTION:\n{job_description}\n\nAnalyze the JD to determine the target role, required skills, importance levels, and role expectations."
-
-        # If no target role, infer from JD or skills
         if not target_role:
             if job_description:
-                target_role_display = "To be inferred from the job description below"
+                target_role_display = parsed_jd.role_title if parsed_jd and parsed_jd.role_title != "Unknown Role" else "To be inferred from the job description"
             elif current_skills:
                 target_role_display = "To be inferred from the candidate's current skills"
             else:
@@ -460,7 +543,7 @@ Return JSON:
         else:
             target_role_display = target_role
 
-        # Build instructions based on what inputs are available
+        # Build skill gap instructions
         if current_skills and target_role:
             skill_gap_instructions = (
                 "Compare the candidate's current skills against the target role requirements. "
@@ -472,38 +555,59 @@ Return JSON:
                 "The candidate provided their current skills but no target role. "
                 "Based on the skills and job description (if provided), infer the most appropriate target role. "
                 "Then compare the candidate's skills against that role. "
-                "Identify matched skills, missing skills, and gaps. "
                 "Provide the full learning plan, market intelligence, and career trajectory."
             )
         elif not current_skills and target_role:
             skill_gap_instructions = (
                 "The candidate has NOT provided their current skills. "
-                "Perform a ROLE-BASED analysis: generate a comprehensive list of ALL skills typically required for this target role, "
-                "organized by importance (critical, important, nice_to_have). "
+                "Perform a ROLE-BASED analysis: generate a comprehensive list of ALL skills typically required "
+                "for this target role, organized by importance. "
                 "Since there are no current skills to compare, set matched_skills to an empty array and "
                 "list ALL required skills as missing_skills with current_level set to 'none'. "
-                "Provide the full learning plan, market intelligence, and career trajectory as usual. "
-                "The executive summary should explain that this is a role-based analysis and encourage the user to add their skills for a personalized gap analysis."
+                "Provide the full learning plan, market intelligence, and career trajectory. "
+                "The executive summary should explain that this is a role-based analysis."
             )
         else:
             skill_gap_instructions = (
                 "The candidate provided only a job description. "
                 "From the job description, infer the target role, required skills, and experience level. "
-                "Then perform a ROLE-BASED analysis: generate a comprehensive list of ALL skills typically required for this inferred role, "
-                "organized by importance (critical, important, nice_to_have). "
+                "Generate a comprehensive list of ALL skills typically required for this inferred role. "
                 "Since there are no current skills to compare, set matched_skills to an empty array and "
                 "list ALL required skills as missing_skills with current_level set to 'none'. "
-                "Provide the full learning plan, market intelligence, and career trajectory. "
-                "The executive summary should explain that this analysis is based on the job description provided."
+                "Provide the full learning plan, market intelligence, and career trajectory."
             )
 
-        prompt = ANALYZE_GAP_PROMPT.format(
-            target_role=target_role_display,
-            job_description_section=job_description_section,
-            current_skills_json=current_skills_json,
-            skill_gap_instructions=skill_gap_instructions,
-        )
+        # Choose prompt based on whether JD was parsed
+        if parsed_jd_dict and parsed_jd:
+            experience_text = f"{parsed_jd.experience_level.seniority_level}"
+            if parsed_jd.experience_level.min_years:
+                experience_text += f" ({parsed_jd.experience_level.min_years}"
+                if parsed_jd.experience_level.max_years:
+                    experience_text += f"-{parsed_jd.experience_level.max_years}"
+                experience_text += " years)"
 
+            prompt = ANALYZE_GAP_PROMPT_WITH_JD.format(
+                target_role=target_role_display,
+                experience_level=experience_text,
+                parsed_jd_json=json.dumps(parsed_jd_dict, indent=2),
+                current_skills_json=current_skills_json,
+                deterministic_context=deterministic_context,
+                skill_gap_instructions=skill_gap_instructions,
+            )
+        else:
+            job_description_section = ""
+            if job_description:
+                job_description_section = f"JOB DESCRIPTION:\n{job_description}\n\nAnalyze the JD to determine the target role, required skills, importance levels, and role expectations."
+
+            prompt = ANALYZE_GAP_PROMPT.format(
+                target_role=target_role_display,
+                job_description_section=job_description_section,
+                current_skills_json=current_skills_json,
+                deterministic_context=deterministic_context,
+                skill_gap_instructions=skill_gap_instructions,
+            )
+
+        # ── Phase 5: AI Analysis ──
         try:
             result = asyncio.run(self._generate_json_safe(prompt, SKILL_GAP_SYSTEM))
         except RuntimeError:
@@ -513,8 +617,47 @@ Return JSON:
                     asyncio.run, self._generate_json_safe(prompt, SKILL_GAP_SYSTEM)
                 ).result()
 
+        # ── Phase 6: Post-validate AI output ──
+        if skill_matcher and normalized_user_skills:
+            try:
+                all_required_for_validation = []
+                if parsed_jd:
+                    for s in parsed_jd.required_skills:
+                        all_required_for_validation.append({
+                            "name": s.canonical_name,
+                            "importance": s.importance,
+                            "required_level": "intermediate",
+                            "category": s.category,
+                    })
+                    for s in parsed_jd.preferred_skills:
+                        all_required_for_validation.append({
+                            "name": s.canonical_name,
+                            "importance": s.importance,
+                            "required_level": "intermediate",
+                            "category": s.category,
+                    })
+                if all_required_for_validation:
+                    result = skill_matcher.validate_ai_output(
+                        result, normalized_user_skills, all_required_for_validation
+                    )
+            except Exception as e:
+                logger.warning(f"AI output validation failed: {e}")
+
         processing_time = int((time.time() - start_time) * 1000)
         result["processing_time_ms"] = processing_time
+
+        # Add parsed JD data to result
+        if parsed_jd_dict:
+            result["parsed_jd"] = parsed_jd_dict
+
+        # Add confidence score
+        if normalized_user_skills:
+            confidences = [s.confidence for s in normalized_user_skills]
+            result["confidence_score"] = round(sum(confidences) / len(confidences), 2)
+        elif parsed_jd_dict:
+            result["confidence_score"] = parsed_jd_dict.get("overall_confidence", 0.5)
+        else:
+            result["confidence_score"] = 0.5
 
         return result
 

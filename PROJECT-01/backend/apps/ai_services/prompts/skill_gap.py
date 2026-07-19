@@ -66,14 +66,16 @@ Rules:
 - Return ONLY valid JSON, no markdown, no explanations outside JSON"""
 
 
-ANALYZE_GAP_PROMPT = """You are the world's most advanced career intelligence system. Perform a comprehensive skill gap analysis.
+ANALYZE_GAP_PROMPT = """You are the world's most advanced career intelligence system. Perform a comprehensive skill gap analysis using the pre-processed data below.
 
 TARGET ROLE: {target_role}
 
 {job_description_section}
 
-CANDIDATE'S CURRENT SKILLS:
+CANDIDATE'S CURRENT SKILLS (normalized):
 {current_skills_json}
+
+{deterministic_context}
 
 {skill_gap_instructions}
 
@@ -179,6 +181,7 @@ Perform a multi-dimensional analysis and return:
 }}
 
 Analysis Rules:
+- CRITICAL: If deterministic matching data is provided, USE IT as ground truth. The matching engine has already verified skill relationships. Do NOT contradict its findings.
 - priority_score: Consider importance × gap_severity × market_demand
 - Radar scores: Be honest and calibrated — don't inflate
 - Match assessment: "exceeds" only if user level clearly exceeds required
@@ -186,6 +189,120 @@ Analysis Rules:
 - Career trajectory: Consider industry norms and typical progression
 - Market intelligence: Reflect current 2025-2026 tech job market realities
 - Executive summary: Be specific, not generic — mention 2-3 key skills by name
+- For skills marked as "implied" in deterministic data: user likely knows them from other skills — mark as "approaching" or "needs_work" depending on context
+- Return ONLY valid JSON"""
+
+
+ANALYZE_GAP_PROMPT_WITH_JD = """You are the world's most advanced career intelligence system. A job description has been pre-processed and its requirements extracted. Perform a comprehensive skill gap analysis.
+
+TARGET ROLE: {target_role}
+EXPERIENCE LEVEL REQUIRED: {experience_level}
+
+PARSED JOB DESCRIPTION DATA:
+{parsed_jd_json}
+
+CANDIDATE'S NORMALIZED SKILLS:
+{current_skills_json}
+
+{deterministic_context}
+
+INSTRUCTIONS:
+The job description has been parsed into structured data above. The "required_skills" and "preferred_skills" lists contain skills extracted directly from the JD with their importance levels. Use these as the primary source of truth for what this role requires.
+
+{skill_gap_instructions}
+
+Perform a multi-dimensional analysis and return:
+
+{{
+  "radar_scores": {{
+    "technical_depth": <0-100>,
+    "technical_breadth": <0-100>,
+    "domain_knowledge": <0-100>,
+    "tooling_proficiency": <0-100>,
+    "soft_skills": <0-100>,
+    "leadership": <0-100>
+  }},
+  "overall_match": <0-100>,
+  "executive_summary": "2-3 sentence personalized summary",
+  "required_skills": [
+    {{
+      "name": "Skill Name",
+      "category": "Category",
+      "importance": "critical|important|nice_to_have",
+      "required_level": "beginner|intermediate|advanced|expert",
+      "description": "Why this skill matters for this role"
+    }}
+  ],
+  "matched_skills": [
+    {{
+      "name": "Skill Name",
+      "category": "Category",
+      "user_level": "current proficiency",
+      "required_level": "what role needs",
+      "gap_assessment": "exceeds|meets|approaching|needs_work",
+      "notes": "Context about this match"
+    }}
+  ],
+  "missing_skills": [
+    {{
+      "name": "Skill Name",
+      "category": "Category",
+      "importance": "critical|important|nice_to_have",
+      "required_level": "target proficiency",
+      "current_level": "none|beginner|intermediate",
+      "gap_severity": "critical_gap|significant_gap|minor_gap",
+      "priority_score": <0-100>,
+      "estimated_learning_time": "2-4 weeks",
+      "difficulty": "easy|moderate|hard",
+      "prerequisites": [],
+      "career_impact": "High/Medium/Low"
+    }}
+  ],
+  "nice_to_have": [
+    {{
+      "name": "Skill Name",
+      "category": "Category",
+      "reason": "Why beneficial",
+      "priority_score": <0-100>,
+      "estimated_learning_time": "estimate"
+    }}
+  ],
+  "priority_matrix": {{
+    "high_impact_low_effort": [],
+    "high_impact_high_effort": [],
+    "low_impact_low_effort": [],
+    "low_impact_high_effort": []
+  }},
+  "career_trajectory": {{
+    "current_level_assessment": "",
+    "target_level_assessment": "",
+    "readiness_score": <0-100>,
+    "intermediate_roles": [],
+    "estimated_full_readiness": "",
+    "acceleration_opportunities": []
+  }},
+  "market_intelligence": {{
+    "demand_score": <0-100>,
+    "salary_range": "",
+    "salary_premium_for_missing_skills": "",
+    "trending_skills": [],
+    "declining_skills": [],
+    "competition_level": "",
+    "hot_skill_combinations": []
+  }},
+  "learning_plan": {{
+    "total_estimated_time": "",
+    "weekly_commitment_hours": 5,
+    "phases": []
+  }}
+}}
+
+CRITICAL RULES:
+- USE the parsed JD skill lists as ground truth for required_skills
+- If deterministic matching data is provided, respect its findings
+- priority_score: importance × gap_severity × market_demand
+- Radar scores: honest and calibrated
+- Executive summary: mention 2-3 specific skills by name
 - Return ONLY valid JSON"""
 
 

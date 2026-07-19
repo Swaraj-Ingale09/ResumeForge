@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 @permission_classes([IsAuthenticated])
 @throttle_classes([SkillGapThrottle])
 def extract_skills(request: Request) -> Response:
-    """AI-powered skill extraction from resume text or job description."""
+    """AI-powered skill extraction from resume text or job description with normalization."""
     serializer = ExtractSkillsRequestSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
 
@@ -45,6 +45,26 @@ def extract_skills(request: Request) -> Response:
 
     ai = AIService()
     result = ai.extract_skills(content, source_type, target_role)
+
+    # Normalize extracted skills against whitelist
+    try:
+        from apps.skill_gap.skill_matcher import get_matcher
+        matcher = get_matcher()
+        if "skills" in result:
+            normalized = []
+            for skill in result["skills"]:
+                ns = matcher.normalize_skill(
+                    skill.get("name", ""),
+                    skill.get("proficiency", "intermediate"),
+                    source=source_type,
+                )
+                skill["name"] = ns.canonical_name.title()
+                skill["category"] = ns.category
+                skill["confidence"] = ns.confidence
+                normalized.append(skill)
+            result["skills"] = normalized
+    except Exception as e:
+        logger.warning(f"Skill normalization in extraction failed: {e}")
 
     return Response(result, status=status.HTTP_200_OK)
 
@@ -96,6 +116,11 @@ def analyze_gap(request: Request) -> Response:
     )
 
     response_data = SkillGapAnalysisSerializer(analysis).data
+
+    # Add new enhanced fields
+    response_data["parsed_jd"] = result.get("parsed_jd", None)
+    response_data["confidence_score"] = result.get("confidence_score", 0.5)
+
     return Response(response_data, status=status.HTTP_201_CREATED)
 
 
@@ -189,3 +214,26 @@ def skill_suggestions(request: Request) -> Response:
     skills = SkillTaxonomy.objects.filter(name__icontains=query)[:20]
     serializer = SkillTaxonomySerializer(skills, many=True)
     return Response(serializer.data)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def parse_jd(request: Request) -> Response:
+    """Parse a job description and return structured data (for preview)."""
+    jd_text = request.data.get("job_description", "")
+    if not jd_text or not jd_text.strip():
+        return Response(
+            {"error": "job_description is required"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        from apps.skill_gap.jd_parser import parse_jd_to_dict
+        parsed = parse_jd_to_dict(jd_text)
+        return Response(parsed, status=status.HTTP_200_OK)
+    except Exception as e:
+        logger.error(f"JD parsing error: {e}")
+        return Response(
+            {"error": "Failed to parse job description"},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )

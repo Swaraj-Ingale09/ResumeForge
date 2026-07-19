@@ -25,3 +25,38 @@ class PromptTemplateAdmin(admin.ModelAdmin):
     list_display = ("name", "category", "version", "is_active", "model_hint")
     list_filter = ("category", "is_active")
     search_fields = ("name", "description")
+
+
+# ─── AI Validation Audit Logs ───────────────────────────────────────────────
+
+from .validators.audit import AIModificationLog
+
+
+@admin.register(AIModificationLog)
+class AIModificationLogAdmin(admin.ModelAdmin):
+    list_display = [
+        "id", "user", "resume", "operation", "validation_result",
+        "findings_count", "rollback_triggered", "created_at",
+    ]
+    list_filter = ["operation", "validation_result", "rollback_triggered", "created_at"]
+    search_fields = ["user__email", "resume__title"]
+    readonly_fields = [
+        "id", "user", "resume", "operation", "ai_provider", "ai_model",
+        "validation_passed", "validation_result", "findings_count",
+        "critical_findings", "high_findings", "medium_findings", "low_findings",
+        "findings_detail", "rollback_triggered", "snapshot_id",
+        "sections_modified", "before_snapshot", "after_snapshot",
+        "processing_time_ms", "ip_address", "user_agent", "metadata",
+        "created_at",
+    ]
+    date_hierarchy = "created_at"
+    ordering = ["-created_at"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
