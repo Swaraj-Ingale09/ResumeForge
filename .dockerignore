@@ -1,0 +1,44 @@
+# ============================================
+# Root .dockerignore
+#
+# The build context for BOTH backend and frontend is the repo root
+# (docker-compose.yml sets `context: .`). Without this file Docker ships
+# ~1.9 GB of junk to the daemon on every build (frontend/.next is 1.0 GB,
+# frontend/node_modules 0.6 GB, backend/venv 0.15 GB).
+# ============================================
+
+# ── VCS / editor ──────────────────────────────────────────────
+.git
+.github
+.gitignore
+.vscode
+.idea
+.pytest_cache
+
+# ── Python artifacts ──────────────────────────────────────────
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/*.pyd
+**/venv
+**/.env
+**/.env.*
+!frontend/.env.local
+
+# ── Node artifacts ────────────────────────────────────────────
+**/node_modules
+**/.next
+**/tsconfig.tsbuildinfo
+
+# ── Build output & runtime data ───────────────────────────────
+**/staticfiles
+**/logs
+**/*.log
+
+# ── Docs (never needed inside an image) ───────────────────────
+**/*.md
+*.txt
+ENHANCED_PRODUCTION_BLUEPRINT.txt
+
+# Keep the files these COPY instructions actually need
+!backend/requirements.txt
