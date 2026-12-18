@@ -85,7 +85,7 @@ DATABASES = {
     "default": dj_database_url.config(
         default=env(
             "DATABASE_URL",
-            default="postgresql://postgres:postgres@localhost:5432/resumeforge",
+            default="",
         ),
         conn_max_age=600,
         conn_health_checks=True,

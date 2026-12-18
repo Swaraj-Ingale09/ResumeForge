@@ -1,392 +1,503 @@
 # ResumeForge
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Next.js-black?logo=next.js&logoColor=white" alt="Next.js">
-  <img src="https://img.shields.io/badge/Django-092E20?logo=django&logoColor=white" alt="Django">
-  <img src="https://img.shields.io/badge/Supabase-3FCF8E?logo=supabase&logoColor=white" alt="Supabase">
-  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL">
+  <strong>AI-powered resume building, ATS analysis, career planning, and job application management.</strong>
 </p>
 
 <p align="center">
-  <strong>AI-Powered Resume Builder, ATS Optimizer & Career Platform</strong>
+  <a href="https://github.com/Swaraj-Ingale09/ResumeForge/actions/workflows/ci.yml">
+    <img src="https://github.com/Swaraj-Ingale09/ResumeForge/actions/workflows/ci.yml/badge.svg" alt="CI status">
+  </a>
+  <img src="https://img.shields.io/badge/Next.js-16-black?logo=next.js&logoColor=white" alt="Next.js">
+  <img src="https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white" alt="React">
+  <img src="https://img.shields.io/badge/Django-5.1-092E20?logo=django&logoColor=white" alt="Django">
+  <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL">
+  <img src="https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white" alt="Docker">
 </p>
 
-<p align="center">
-  Build professional resumes, optimize for ATS systems, track job applications, and ace your interviews with AI-powered insights.
-</p>
+ResumeForge is a full-stack career platform that helps candidates create and version resumes, analyze their ATS compatibility, tailor content to job descriptions, identify skill gaps, prepare for interviews, track applications, and publish a professional portfolio.
+
+> [!IMPORTANT]
+> Never commit real API keys, database passwords, OAuth secrets, email credentials, or Django secret keys. Keep local secrets in ignored `.env` files and use GitHub Actions secrets or your deployment platform's secret manager in production.
 
 ---
 
-## Features
+## Platform Highlights
 
-### Core Features
-- **Resume Builder** - Drag-and-drop interface with multiple templates
-- **ATS Score Analysis** - Real-time scoring against job descriptions
-- **AI Content Generation** - Bullet points, summaries, and cover letters
-- **Job Application Tracker** - Track your entire job search pipeline
-- **Portfolio Generator** - Create stunning portfolios from your resume
-- **Interview Prep** - AI-powered mock interviews and feedback
+| Area | Capabilities |
+|---|---|
+| Resume workspace | Resume CRUD, sections, live editing, version history, templates, PDF/DOCX/JSON export |
+| ATS and analysis | ATS scoring, compatibility simulation, resume parsing, job-description optimization, weak-bullet detection |
+| AI writing | Summary, bullet, cover-letter, rewrite, achievement, GitHub-project, and resume-tailoring generation |
+| Career tools | Skill-gap analysis, market intelligence, salary coaching, interview questions, sessions, and feedback |
+| Job tracking | Application pipeline, status updates, role details, notes, and application statistics |
+| GitHub integration | Repository discovery and generated resume project bullets |
+| Portfolios | Public portfolio data and shareable portfolio links |
+| Account security | Cookie-based JWT authentication, refresh rotation support, password reset, request IDs, throttling, and security headers |
+| Operations | Docker Compose, Celery/Redis workers, health checks, Swagger/OpenAPI docs, Sentry hooks, Loki/Prometheus/Promtail, and pgAdmin |
 
-### AI-Powered Tools
-- **Smart Bullet Points** - Generate impactful achievement bullets
-- **Cover Letter Generator** - Tailored cover letters for each application
-- **Skill Gap Analysis** - Identify missing skills for your target role
-- **Resume Optimization** - AI suggestions to improve your resume
-- **Interview Question Generator** - Practice with role-specific questions
+---
 
-### Technical Features
-- **Multiple Templates** - 10+ professional resume templates
-- **Real-time Preview** - See changes as you type
-- **Version Control** - Track all resume versions
-- **Export Options** - PDF, DOCX, and JSON exports
-- **GitHub Integration** - Import projects from GitHub
-- **Public Portfolios** - Deploy your portfolio with custom domains
+## Application Preview
+
+The primary routes include:
+
+- `/resume/builder`
+- `/resume/analyze`
+- `/resume/jd-optimizer`
+- `/resume/cover-letter`
+- `/ats-simulator`
+- `/skill-gap`
+- `/career-roadmap`
+- `/interview`
+- `/jobs`
+- `/portfolio`
+- `/github`
+- `/salary-coach`
+- `/templates`
+
+---
+
+## Architecture
+
+```text
+Next.js 16 + React 19
+        |
+        | HTTP / cookie authentication
+        v
+Django 5.1 REST API
+        |
+        +--> PostgreSQL 16
+        +--> Redis 7 + Celery
+        +--> Groq / OpenAI / Anthropic / Ollama
+        +--> GitHub API
+        +--> PDF and DOCX processors
+        +--> Sentry / structured logging
+```
+
+The frontend is an App Router application under `frontend/src/app`. The backend is a Django project with isolated apps for users, resumes, analysis, AI services, jobs, portfolios, interviews, GitHub integration, PDF operations, skill-gap analysis, market intelligence, salary coaching, and templates.
+
+For the full design reference, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
 ## Tech Stack
 
 ### Frontend
-- **Next.js 14** - React framework with App Router
-- **TypeScript** - Type-safe development
-- **Tailwind CSS** - Utility-first styling
-- **Supabase Client** - Authentication and real-time subscriptions
+
+- Next.js 16.2
+- React 19
+- TypeScript 5
+- Tailwind CSS 4
+- Zustand
+- React Hook Form and Zod
+- Recharts
+- Framer Motion
+- Radix UI primitives
+- jsPDF, html2canvas, DOCX, PDF.js, Mammoth, and react-pdf
 
 ### Backend
-- **Django 5.0** - Python web framework
-- **Django REST Framework** - RESTful API
-- **Celery** - Async task queue
-- **PostgreSQL 16** - Primary database
+
+- Python 3.13 in CI
+- Django 5.1
+- Django REST Framework
+- SimpleJWT
+- Celery 5
+- Redis
+- PostgreSQL
+- DRF Spectacular
+- pytest and pytest-django
+- PyPDF2, pdfminer, python-docx, and ReportLab
 
 ### Infrastructure
-- **Supabase** - Authentication, database, and storage
-- **Redis** - Caching and message broker
-- **Docker** - Containerized development
-- **Ollama** - Local AI models (development)
 
-### AI Integration
-- **OpenAI GPT-4** - Content generation (production)
-- **Anthropic Claude** - Advanced reasoning (production)
-- **Ollama/Llama3** - Local AI (development)
+- Docker and Docker Compose
+- GitHub Actions
+- WhiteNoise
+- Gunicorn
+- Sentry
+- Prometheus, Loki, and Promtail
+- pgAdmin
 
 ---
 
-## Getting Started
+## Repository Structure
+
+```text
+.
+├── backend/
+│   ├── apps/
+│   │   ├── ai_services/
+│   │   ├── analysis/
+│   │   ├── common/
+│   │   ├── github_integration/
+│   │   ├── interviews/
+│   │   ├── jobs/
+│   │   ├── market_intelligence/
+│   │   ├── pdf_operations/
+│   │   ├── portfolios/
+│   │   ├── resumes/
+│   │   ├── salary_coach/
+│   │   ├── skill_gap/
+│   │   ├── templates/
+│   │   └── users/
+│   ├── config/
+│   ├── templates/
+│   ├── requirements.txt
+│   └── manage.py
+├── frontend/
+│   ├── public/
+│   └── src/
+│       ├── app/
+│       ├── components/
+│       ├── lib/
+│       ├── stores/
+│       └── types/
+├── loki/
+├── prometheus/
+├── promtail/
+├── nginx/
+├── scripts/
+├── docker-compose.yml
+├── docker-compose.prod.yml
+└── docker-compose.monitoring.yml
+```
+
+---
+
+## Quick Start with Docker
 
 ### Prerequisites
 
-- **Node.js 24+** - [Download](https://nodejs.org/)
-- **Python 3.14+** - [Download](https://python.org/)
-- **Docker & Docker Compose** - [Download](https://docker.com/)
-- **Git** - [Download](https://git-scm.com/)
-- **Supabase Account** - [Sign up](https://supabase.com/)
+- Docker Desktop or Docker Engine
+- Docker Compose
+- Git
+- Optional GPU support for local Ollama
 
-### Quick Start
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/yourusername/resumeforge.git
-   cd resumeforge
-   ```
-
-2. **Set up environment variables**
-   ```bash
-   cp .env.example .env
-   # Edit .env with your configuration
-   ```
-
-3. **Start with Docker (Recommended)**
-   ```bash
-   # Start all services
-   docker-compose up -d
-
-   # View logs
-   docker-compose logs -f
-
-   # Stop services
-   docker-compose down
-   ```
-
-4. **Access the application**
-   - Frontend: http://localhost:3000
-   - Backend API: http://localhost:8000/api
-   - pgAdmin (optional): http://localhost:5050
-
-### Manual Setup
-
-#### Backend Setup
+### 1. Clone the repository
 
 ```bash
-# Navigate to backend directory
+git clone https://github.com/Swaraj-Ingale09/ResumeForge.git
+cd ResumeForge
+```
+
+### 2. Configure local environment variables
+
+```bash
+cp .env.example .env
+cp backend/.env.example backend/.env
+cp frontend/.env.local.example frontend/.env.local
+```
+
+Replace placeholders and keep `.env` files untracked. Do not reuse development credentials outside local environments.
+
+### 3. Start the application stack
+
+```bash
+docker compose up --build
+```
+
+### 4. Run migrations and create a superuser
+
+```bash
+docker compose exec backend python manage.py migrate
+docker compose exec backend python manage.py createsuperuser
+```
+
+### 5. Open the applications
+
+| Service | URL |
+|---|---|
+| Frontend | http://localhost:3000 |
+| Backend API | http://localhost:8000/api/v1 |
+| Swagger UI | http://localhost:8000/api/docs |
+| ReDoc | http://localhost:8000/api/redoc |
+| OpenAPI schema | http://localhost:8000/api/schema |
+| Health check | http://localhost:8000/health |
+| pgAdmin, when enabled | http://localhost:5050 |
+
+Useful Compose commands:
+
+```bash
+# Start only core services
+docker compose up --build backend frontend db redis
+
+# Start the optional database tools
+docker compose --profile tools up pgadmin
+
+# Follow service logs
+docker compose logs -f backend frontend
+
+# Stop and remove containers
+docker compose down
+
+# Stop and remove containers plus local volumes
+docker compose down -v
+```
+
+---
+
+## Manual Development Setup
+
+### Backend
+
+```bash
 cd backend
+python -m venv .venv
+```
 
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+Activate the virtual environment:
 
-# Install dependencies
+```powershell
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+```
+
+```bash
+# macOS/Linux
+source .venv/bin/activate
+```
+
+Install and run:
+
+```bash
 pip install -r requirements.txt
-
-# Run migrations
 python manage.py migrate
-
-# Create superuser
-python manage.py createsuperuser
-
-# Start development server
 python manage.py runserver
 ```
 
-#### Frontend Setup
+The backend is available at `http://localhost:8000`.
+
+### Frontend
 
 ```bash
-# Navigate to frontend directory
 cd frontend
-
-# Install dependencies
-npm install
-
-# Start development server
+npm ci
 npm run dev
 ```
 
----
-
-## Development Workflow
-
-### Project Structure
-
-```
-resumeforge/
-├── backend/                 # Django backend
-│   ├── apps/               # Django applications
-│   │   ├── users/          # User management
-│   │   ├── resumes/        # Resume CRUD
-│   │   ├── analyses/       # ATS analysis
-│   │   ├── jobs/           # Job tracking
-│   │   ├── ai/             # AI integration
-│   │   └── portfolios/     # Portfolio generation
-│   ├── config/             # Django settings
-│   ├── manage.py
-│   └── requirements.txt
-├── frontend/               # Next.js frontend
-│   ├── app/                # App Router pages
-│   ├── components/         # React components
-│   ├── lib/                # Utilities
-│   ├── hooks/              # Custom hooks
-│   ├── types/              # TypeScript types
-│   └── package.json
-├── supabase/               # Supabase configuration
-│   ├── migrations/         # Database migrations
-│   └── seed.sql           # Sample data
-├── docker-compose.yml
-└── .env.example
-```
-
-### Git Workflow
-
-1. **Create a feature branch**
-   ```bash
-   git checkout -b feature/your-feature-name
-   ```
-
-2. **Make changes and commit**
-   ```bash
-   git add .
-   git commit -m "feat: add your feature description"
-   ```
-
-3. **Push and create PR**
-   ```bash
-   git push origin feature/your-feature-name
-   ```
-
-### Commit Convention
-
-Follow [Conventional Commits](https://www.conventionalcommits.org/):
-
-- `feat:` - New feature
-- `fix:` - Bug fix
-- `docs:` - Documentation
-- `style:` - Code style
-- `refactor:` - Code refactoring
-- `test:` - Tests
-- `chore:` - Maintenance
+The frontend is available at `http://localhost:3000`.
 
 ---
 
-## API Documentation
+## Environment Variables
 
-### Base URL
-```
-http://localhost:8000/api/v1
-```
+Use `.env.example` files as templates. Secrets should be generated or created locally rather than copied from another environment.
 
-### Authentication
-All protected endpoints require a valid JWT token:
-```
-Authorization: Bearer <your-token>
-```
+### Core backend variables
 
-### Endpoints
+| Variable | Purpose | Required |
+|---|---|---|
+| `DJANGO_SECRET_KEY` | Django signing and JWT signing key | Yes |
+| `DJANGO_DEBUG` | Django debug mode | Local only |
+| `DJANGO_ALLOWED_HOSTS` | Comma-separated allowed hosts | Yes in production |
+| `DATABASE_URL` | PostgreSQL connection URL | Yes |
+| `REDIS_URL` | Redis connection URL | Yes for async features |
+| `CELERY_BROKER_URL` | Celery broker | Production |
+| `CELERY_RESULT_BACKEND` | Celery result backend | Production |
 
-#### Resumes
-- `GET /resumes` - List all resumes
-- `POST /resumes` - Create new resume
-- `GET /resumes/:id` - Get resume details
-- `PUT /resumes/:id` - Update resume
-- `DELETE /resumes/:id` - Delete resume
-- `POST /resumes/:id/duplicate` - Duplicate resume
-- `GET /resumes/:id/versions` - Get version history
+### AI provider variables
 
-#### Analyses
-- `POST /analyses` - Analyze resume
-- `GET /analyses/:id` - Get analysis results
-- `GET /analyses/history` - Get analysis history
+| Variable | Purpose | Required |
+|---|---|---|
+| `AI_PROVIDER` | `groq`, `openai`, `claude`, or `ollama` | Yes to enable AI |
+| `GROQ_API_KEY` | Groq API credential | If Groq is selected |
+| `GROQ_MODEL` | Groq model name | Optional |
+| `OPENAI_API_KEY` | OpenAI API credential | If OpenAI is selected |
+| `ANTHROPIC_API_KEY` | Anthropic API credential | If Claude is selected |
+| `OLLAMA_BASE_URL` | Local Ollama base URL | If Ollama is selected |
+| `OLLAMA_MODEL` | Ollama model name | Optional |
 
-#### Job Applications
-- `GET /jobs` - List all applications
-- `POST /jobs` - Create application
-- `PUT /jobs/:id` - Update application
-- `DELETE /jobs/:id` - Delete application
-- `GET /jobs/stats` - Get application statistics
+### Integration and operations variables
 
-#### AI Services
-- `POST /ai/generate-bullets` - Generate bullet points
-- `POST /ai/generate-summary` - Generate professional summary
-- `POST /ai/generate-cover-letter` - Generate cover letter
-- `POST /ai/analyze-skill-gap` - Analyze skill gaps
-- `POST /ai/interview-questions` - Generate interview questions
+| Variable | Purpose | Required |
+|---|---|---|
+| `GITHUB_CLIENT_ID` | GitHub OAuth client ID | Optional |
+| `GITHUB_CLIENT_SECRET` | GitHub OAuth client secret | Optional |
+| `SENTRY_DSN` | Sentry error-reporting DSN | Optional |
+| `EMAIL_HOST` | SMTP host | Optional |
+| `EMAIL_PORT` | SMTP port | Optional |
+| `EMAIL_HOST_USER` | SMTP username | Optional |
+| `EMAIL_HOST_PASSWORD` | SMTP password or app password | Optional |
+| `NEXT_PUBLIC_API_URL` | Frontend API base URL | Yes |
+| `NEXT_PUBLIC_APP_URL` | Public frontend URL | Yes |
+| `POSTGRES_PASSWORD` | PostgreSQL password for Compose | Yes for non-default setup |
+| `PGADMIN_DEFAULT_PASSWORD` | pgAdmin password | Optional tools profile |
 
-#### Portfolios
-- `GET /portfolios` - List portfolios
-- `POST /portfolios` - Create portfolio
-- `PUT /portfolios/:id` - Update portfolio
-- `POST /portfolios/:id/deploy` - Deploy portfolio
-
-### Response Format
-
-```json
-{
-  "status": "success",
-  "data": {
-    // Response data
-  },
-  "meta": {
-    "page": 1,
-    "per_page": 20,
-    "total": 100
-  }
-}
-```
-
----
-
-## Environment Variables Reference
-
-### Required Variables
-
-| Variable | Description | Example |
-|----------|-------------|---------|
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL | `https://xxx.supabase.co` |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anonymous key | `eyJhbGciOiJIUzI1NiIs...` |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key | `eyJhbGciOiJIUzI1NiIs...` |
-| `DJANGO_SECRET_KEY` | Django secret key | `your-64-char-random-string` |
-| `DATABASE_URL` | PostgreSQL connection URL | `postgresql://user:pass@host/db` |
-
-### Optional Variables
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `REDIS_URL` | Redis connection URL | `redis://localhost:6379/0` |
-| `OPENAI_API_KEY` | OpenAI API key | - |
-| `ANTHROPIC_API_KEY` | Anthropic API key | - |
-| `OLLAMA_BASE_URL` | Ollama server URL | `http://localhost:11434` |
-| `GITHUB_CLIENT_ID` | GitHub OAuth client ID | - |
-| `GITHUB_CLIENT_SECRET` | GitHub OAuth client secret | - |
-
----
-
-## Deployment
-
-### Vercel (Frontend)
-
-1. Push to GitHub
-2. Import project in Vercel
-3. Configure environment variables
-4. Deploy
-
-### Railway/Render (Backend)
-
-1. Connect GitHub repository
-2. Configure environment variables
-3. Set build command: `pip install -r requirements.txt`
-4. Set start command: `gunicorn config.wsgi:application`
-
-### Supabase (Database)
-
-1. Create new Supabase project
-2. Run migrations from `supabase/migrations/`
-3. Configure RLS policies
-4. Set up authentication providers
-
-### Docker Production
+### Generate a Django secret key
 
 ```bash
-# Build production images
-docker-compose -f docker-compose.prod.yml build
-
-# Deploy
-docker-compose -f docker-compose.prod.yml up -d
+python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
 ```
+
+For production, set these values through the deployment platform. Do not place secrets in shell scripts or checked-in Compose files.
+
+---
+
+## API Overview
+
+Interactive API documentation is available when Django is running:
+
+- Swagger UI: `/api/docs/`
+- ReDoc: `/api/redoc/`
+- OpenAPI schema: `/api/schema/`
+
+Main API groups:
+
+| API area | Base path |
+|---|---|
+| Authentication and users | `/api/v1/auth/`, `/api/v1/users/` |
+| Password reset | `/api/v1/password-reset/` |
+| Resumes and sections | `/api/v1/resumes/` |
+| Resume analysis | `/api/v1/analysis/` |
+| AI generation | `/api/v1/ai/` |
+| Skill-gap tools | `/api/v1/skill-gap/` |
+| Job tracker | `/api/v1/jobs/` |
+| Portfolios | `/api/v1/portfolios/` |
+| Interviews | `/api/v1/interviews/` |
+| GitHub integration | `/api/v1/github/` |
+| PDF operations | `/api/v1/pdf/` |
+| Market intelligence | `/api/v1/market/` |
+| Salary coach | `/api/v1/salary-coach/` |
+| Resume templates | `/api/v1/templates/` |
+
+---
+
+## Testing
+
+### Backend
+
+```bash
+cd backend
+python -m pytest -v
+```
+
+For coverage:
+
+```bash
+python -m pytest --cov=apps --cov-report=term-missing
+```
+
+### Frontend
+
+```bash
+cd frontend
+npm run lint
+npx tsc --noEmit
+npm test
+npm run build
+```
+
+Test and watch modes:
+
+```bash
+npm run test:watch
+npm run test:coverage
+```
+
+---
+
+## Monitoring and Observability
+
+Start the monitoring stack with the dedicated Compose file:
+
+```bash
+docker compose -f docker-compose.monitoring.yml up -d
+```
+
+The repository includes Loki, Promtail, and Prometheus configuration for application and infrastructure logs and metrics.
+
+---
+
+## Production Deployment
+
+Review [docker-compose.prod.yml](docker-compose.prod.yml) and configure production secrets before deployment.
+
+At minimum, production deployments should define:
+
+- `DJANGO_SECRET_KEY`
+- `DATABASE_URL`
+- `REDIS_URL`
+- `CELERY_BROKER_URL`
+- `CELERY_RESULT_BACKEND`
+- `DJANGO_ALLOWED_HOSTS`
+- `CORS_ALLOWED_ORIGINS`
+- `ALLOWED_HOSTS`
+- `NEXT_PUBLIC_API_URL`
+- `NEXT_PUBLIC_APP_URL`
+- `POSTGRES_PASSWORD`
+- Provider credentials required for enabled AI integrations
+
+Build and start the production Compose stack:
+
+```bash
+docker compose -f docker-compose.prod.yml build
+docker compose -f docker-compose.prod.yml up -d
+```
+
+Run migrations after the backend is healthy:
+
+```bash
+docker compose -f docker-compose.prod.yml exec backend python manage.py migrate
+```
+
+---
+
+## Security
+
+- Use HTTPS and secure cookies in production.
+- Keep service-role keys and OAuth secrets server-side.
+- Rotate any credential that is accidentally committed or shared.
+- Restrict CORS and Django allowed hosts.
+- Use strong database and Redis passwords.
+- Review dependency and container scan results from GitHub Actions.
+- Do not log request bodies or credentials.
+- Review the repository's `.gitignore` before committing local environment or build files.
 
 ---
 
 ## Contributing
 
-We welcome contributions! Please follow these steps:
+1. Fork the repository.
+2. Create a focused branch:
 
-1. **Fork the repository**
-2. **Create a feature branch** (`git checkout -b feature/amazing-feature`)
-3. **Commit your changes** (`git commit -m 'feat: add amazing feature'`)
-4. **Push to the branch** (`git push origin feature/amazing-feature`)
-5. **Open a Pull Request**
+   ```bash
+   git switch -c feature/your-feature
+   ```
 
-### Development Guidelines
+3. Make your changes and add focused tests.
+4. Run linting, type checks, tests, and a frontend build.
+5. Commit using Conventional Commits.
+6. Open a pull request describing behavior and verification.
 
-- Write tests for new features
-- Follow the existing code style
-- Update documentation as needed
-- Keep commits focused and atomic
+Examples:
 
-### Reporting Issues
-
-- Use GitHub Issues
-- Include reproduction steps
-- Include environment details
-- Attach relevant screenshots
+```text
+feat: add interview response scoring
+fix: resolve resume version mismatch
+docs: improve deployment setup
+test: add skill-gap API coverage
+```
 
 ---
 
-## License
+## Roadmap
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+Potential next improvements include:
+
+- Screenshot and live demo coverage
+- Expanded end-to-end browser tests
+- Improved provider failover and rate-limit handling
+- OpenAPI-generated frontend SDK
+- Background export pipeline
+- Enhanced portfolio deployment
+- Additional observability dashboards
+- Production test coverage reports
 
 ---
 
 ## Support
 
-- **Documentation**: [docs.resumeforge.dev](https://docs.resumeforge.dev)
-- **Discord**: [Join our community](https://discord.gg/resumeforge)
-- **Email**: support@resumeforge.dev
-- **Issues**: [GitHub Issues](https://github.com/yourusername/resumeforge/issues)
-
----
-
-## Acknowledgments
-
-- [Next.js](https://nextjs.org/) - The React framework
-- [Django](https://www.djangoproject.com/) - The web framework
-- [Supabase](https://supabase.com/) - Open source Firebase alternative
-- [Tailwind CSS](https://tailwindcss.com/) - Utility-first CSS
-- [OpenAI](https://openai.com/) - AI capabilities
+- Open an issue for reproducible bugs or feature requests.
+- Include environment, logs, and reproduction steps.
+- Remove credentials and personal data before sharing logs or screenshots.

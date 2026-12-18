@@ -30,7 +30,7 @@ if env("DB_HOST", default=""):  # noqa: F405
             "ENGINE": env("DB_ENGINE", default="django.db.backends.postgresql"),  # noqa: F405
             "NAME": env("DB_NAME", default="resumeforge"),  # noqa: F405
             "USER": env("DB_USER", default="postgres"),  # noqa: F405
-            "PASSWORD": env("DB_PASSWORD", default="postgres"),  # noqa: F405
+            "PASSWORD": env("DB_PASSWORD", default=""),  # noqa: F405
             "HOST": env("DB_HOST", default="localhost"),  # noqa: F405
             "PORT": env("DB_PORT", default="5433"),  # noqa: F405
         }
@@ -38,7 +38,7 @@ if env("DB_HOST", default=""):  # noqa: F405
 else:
     DATABASES = {
         "default": dj_database_url.config(  # noqa: F405
-            default="postgresql://postgres:postgres@localhost:5433/resumeforge",
+            default="postgresql://postgres@localhost:5433/resumeforge",
             conn_max_age=600,
             conn_health_checks=True,
         )
